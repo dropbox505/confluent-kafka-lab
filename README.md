@@ -373,8 +373,9 @@ KAFKA_PASSWORD
 - Maven 3.9+
 - PostgreSQL (or Layerbase Cloud)
 - Confluent Cloud account (or local Kafka)
+- Docker 24+ (optional)
 
-### Run locally
+### Run locally (Maven)
 
 ```bash
 # 1. Clone
@@ -398,6 +399,99 @@ export KAFKA_PASSWORD=...
 ```
 
 Flyway migrations run automatically on first startup — no manual schema setup needed.
+
+---
+
+## Docker
+
+### Multi-stage build
+
+The `Dockerfile` uses three stages:
+
+| Stage | Base image | Purpose |
+|---|---|---|
+| `deps` | `maven:3.9.9-eclipse-temurin-21-alpine` | Download dependencies (cached layer) |
+| `build` | inherits `deps` | Compile, test, package fat JAR |
+| `runtime` | `eclipse-temurin:21-jre-alpine` | Minimal JRE-only image (~180 MB) |
+
+Only the fat JAR is copied into the final image — no Maven, no source code, no test classes.
+
+### Build the image
+
+```bash
+docker build -t account-center:latest .
+```
+
+### Run with Docker
+
+```bash
+docker run -d \
+  -p 8080:8080 \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/accounts \
+  -e SPRING_DATASOURCE_USERNAME=postgres \
+  -e SPRING_DATASOURCE_PASSWORD=<secret> \
+  -e KAFKA_BOOTSTRAP_SERVERS=<broker>:9092 \
+  -e KAFKA_USERNAME=<key> \
+  -e KAFKA_PASSWORD=<secret> \
+  --name account-center \
+  account-center:latest
+```
+
+### Run with Docker Compose (app + PostgreSQL)
+
+```bash
+# 1. Create .env file (never commit this)
+cat > .env <<EOF
+POSTGRES_PASSWORD=changeme
+KAFKA_BOOTSTRAP_SERVERS=<broker>:9092
+KAFKA_USERNAME=<key>
+KAFKA_PASSWORD=<secret>
+EOF
+
+# 2. Start
+docker compose up -d
+
+# 3. Tail logs
+docker compose logs -f app
+
+# 4. Stop
+docker compose down
+```
+
+### JVM flags (container-aware)
+
+| Flag | Effect |
+|---|---|
+| `-XX:+UseContainerSupport` | Reads cgroup memory/CPU limits (not host values) |
+| `-XX:MaxRAMPercentage=75.0` | Heap = 75 % of container memory limit |
+| `-XX:InitialRAMPercentage=50.0` | Pre-allocates 50 % to avoid GC storms on startup |
+| `-XX:+ExitOnOutOfMemoryError` | Container restarts cleanly on OOM instead of hanging |
+
+### Health check
+
+The image exposes a Docker `HEALTHCHECK` on the Spring Boot Actuator liveness endpoint:
+
+```
+GET http://localhost:8080/actuator/health/liveness
+```
+
+Kubernetes liveness / readiness probes can point to the same endpoints:
+
+```yaml
+livenessProbe:
+  httpGet:
+    path: /actuator/health/liveness
+    port: 8080
+  initialDelaySeconds: 60
+  periodSeconds: 30
+
+readinessProbe:
+  httpGet:
+    path: /actuator/health/readiness
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 15
+```
 
 ---
 
