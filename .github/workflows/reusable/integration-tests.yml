@@ -1,0 +1,45 @@
+name: Reusable — Integration Tests (Testcontainers)
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        type: string
+        default: '21'
+
+jobs:
+  integration-test:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    # Docker daemon is available on ubuntu-latest runners.
+    # @Testcontainers(disabledWithoutDocker=true) will gracefully skip if Docker is unavailable.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: temurin
+          cache: maven
+
+      # Runs KafkaRetryPipelineIntegrationTest which spins up real Kafka + PostgreSQL
+      # via Testcontainers (apache/kafka:4.0.0 + postgres:16-alpine).
+      - name: Run integration tests
+        run: |
+          mvn --batch-mode --no-transfer-progress test \
+            -Dtest=KafkaRetryPipelineIntegrationTest \
+            -DfailIfNoTests=false
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'false'
+
+      - name: Publish integration test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Integration Test Results
+          path: 'target/surefire-reports/TEST-*.xml'
+          reporter: java-junit
+          fail-on-error: false

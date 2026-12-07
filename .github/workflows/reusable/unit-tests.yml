@@ -1,0 +1,71 @@
+name: Reusable — Unit Tests + JaCoCo
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        type: string
+        default: '21'
+    outputs:
+      jacoco-artifact:
+        description: 'JaCoCo report artifact name'
+        value: ${{ jobs.test.outputs.jacoco-artifact }}
+
+jobs:
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    outputs:
+      jacoco-artifact: ${{ steps.meta.outputs.name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Required for SonarQube blame and JaCoCo diff reporting
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: temurin
+          cache: maven
+
+      # Run verify (not just test) so JaCoCo report + coverage-check phases execute.
+      # Exclude the Testcontainers integration test — it runs in its own job.
+      - name: Run unit tests with JaCoCo
+        run: |
+          mvn --batch-mode --no-transfer-progress verify \
+            '-Dsurefire.excludes=**/KafkaRetryPipelineIntegrationTest*'
+
+      - name: Publish JUnit results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Unit Test Results
+          path: 'target/surefire-reports/TEST-*.xml'
+          reporter: java-junit
+          fail-on-error: false
+
+      # Posts a coverage comment on pull requests
+      - name: JaCoCo PR coverage comment
+        uses: madrapps/jacoco-report@v1.6.1
+        if: github.event_name == 'pull_request'
+        with:
+          paths: target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 80
+          min-coverage-changed-files: 80
+          title: 'Code Coverage'
+          update-comment: true
+
+      - name: Set artifact name
+        id: meta
+        run: echo "name=jacoco-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: target/site/jacoco/
+          retention-days: 14

@@ -1,0 +1,56 @@
+name: Reusable — Snyk Dependency Scan
+
+on:
+  workflow_call:
+    inputs:
+      severity-threshold:
+        description: 'Minimum severity to fail: low | medium | high | critical'
+        type: string
+        default: 'high'
+    secrets:
+      SNYK_TOKEN:
+        required: true
+
+jobs:
+  snyk-deps:
+    name: Snyk Dependencies
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Set up Snyk CLI
+        uses: snyk/actions/setup@master
+
+      - name: Snyk test (Maven dependencies)
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          snyk test \
+            --all-projects \
+            --severity-threshold=${{ inputs.severity-threshold }} \
+            --sarif-file-output=snyk-deps.sarif \
+            --project-name=confluent-kafka-lab
+        continue-on-error: true  # Always upload SARIF
+
+      - name: Upload SARIF to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: snyk-deps.sarif
+          category: snyk-dependencies
+
+      # Monitor pushes vulnerabilities continuously to Snyk dashboard
+      - name: Snyk monitor (main branch only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: snyk monitor --all-projects --project-name=confluent-kafka-lab

@@ -1,0 +1,127 @@
+name: Reusable — Docker Multi-stage Build, Cosign Sign & Push
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: 'Full image name without tag (e.g. myorg/account-lab)'
+        type: string
+        required: true
+      tags:
+        description: 'docker/metadata-action tag expressions (newline-separated)'
+        type: string
+        required: true
+      push:
+        description: 'Push the image to Docker Hub'
+        type: boolean
+        default: false
+      sign:
+        description: 'Sign the image with Cosign'
+        type: boolean
+        default: false
+      skip-tests:
+        description: 'Pass SKIP_TESTS=true build-arg to Dockerfile'
+        type: boolean
+        default: true
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
+      COSIGN_PRIVATE_KEY:
+        required: false
+      COSIGN_PASSWORD:
+        required: false
+    outputs:
+      image-digest:
+        description: 'Image content digest (sha256:...)'
+        value: ${{ jobs.docker.outputs.image-digest }}
+      image-ref:
+        description: 'Primary image reference (name:tag)'
+        value: ${{ jobs.docker.outputs.image-ref }}
+
+permissions:
+  contents: read
+  id-token: write  # Required for Cosign keyless signing via OIDC
+
+jobs:
+  docker:
+    name: Docker Build & Push
+    runs-on: ubuntu-latest
+    outputs:
+      image-digest: ${{ steps.build.outputs.digest }}
+      image-ref: ${{ steps.image-ref.outputs.ref }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: inputs.push
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ inputs.image-name }}
+          tags: ${{ inputs.tags }}
+          labels: |
+            org.opencontainers.image.title=confluent-kafka-lab
+            org.opencontainers.image.description=Spring Boot Kafka account management service
+            org.opencontainers.image.vendor=cflt
+            org.opencontainers.image.licenses=Apache-2.0
+
+      # Multi-stage build defined in existing Dockerfile.
+      # SKIP_TESTS=true because unit + integration tests already ran in earlier pipeline stages.
+      - name: Build and push Docker image
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          target: runtime
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            SKIP_TESTS=${{ inputs.skip-tests }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true  # Generates SLSA provenance attestation
+          sbom: true        # Generates Docker BuildKit SBOM attestation
+
+      - name: Set primary image ref output
+        id: image-ref
+        run: |
+          FIRST_TAG=$(echo "${{ steps.meta.outputs.tags }}" | head -1)
+          echo "ref=${FIRST_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Cosign
+        if: inputs.sign && inputs.push
+        uses: sigstore/cosign-installer@v3
+
+      # Key-based signing when COSIGN_PRIVATE_KEY secret is set;
+      # falls back to keyless signing (Sigstore OIDC transparency log) otherwise.
+      - name: Sign image with Cosign
+        if: inputs.sign && inputs.push
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          IMAGE_REF: ${{ inputs.image-name }}@${{ steps.build.outputs.digest }}
+        run: |
+          if [ -n "${COSIGN_PRIVATE_KEY}" ]; then
+            echo "Signing with private key"
+            cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${IMAGE_REF}"
+          else
+            echo "Signing keyless via Sigstore OIDC"
+            cosign sign --yes "${IMAGE_REF}"
+          fi

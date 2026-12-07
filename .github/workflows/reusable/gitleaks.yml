@@ -1,0 +1,29 @@
+name: Reusable — Gitleaks Secret Scanning
+
+on:
+  workflow_call:
+    inputs:
+      scan-depth:
+        description: 'Git fetch depth (0 = full history)'
+        type: number
+        default: 50
+
+jobs:
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.scan-depth }}
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'true'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'true'
+          GITLEAKS_ENABLE_SUMMARY: 'true'
+          # Set GITLEAKS_LICENSE secret for organisation-level scanning

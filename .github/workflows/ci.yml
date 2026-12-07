@@ -1,0 +1,159 @@
+name: CI — Continuous Integration
+
+# Trunk-based strategy: main is the trunk; short-lived branches merge via PR.
+# This workflow runs on direct pushes to main and all feature/fix branches.
+# Pushes to feature/* run all checks but skip Docker push (main-only).
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'fix/**'
+      - 'hotfix/**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      force-docker-push:
+        description: 'Force Docker push even on non-main branches'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Cancel in-progress runs on feature branches; never cancel main
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+  security-events: write   # Upload SARIF to GitHub Security tab
+  pull-requests: write     # JaCoCo PR comments
+  checks: write            # Test reporter
+  id-token: write          # Cosign keyless signing via OIDC
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Pipeline stages:
+#  [0] Secret scan              — gate: nothing starts before this passes
+#  [1] Maven build              — compile only, fast-fail
+#  [2] Unit tests + JaCoCo  ─┐
+#  [2] Integration tests    ─┤  parallel
+#  [2] Semgrep SAST          ─┤  parallel
+#  [2] Snyk dependencies    ─┘  parallel
+#  [3] SonarQube                — needs JaCoCo from unit tests
+#  [4] Docker build + push      — all stage-2/3 gates must be green (main only)
+#  [5] Trivy scan           ─┐  parallel, needs Docker image
+#  [5] Snyk container       ─┘  parallel, needs Docker image
+#  [6] SBOM generation          — needs Docker image
+# ─────────────────────────────────────────────────────────────────────────────
+
+jobs:
+
+  # ── STAGE 0 ───────────────────────────────────────────────────────────────
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    uses: ./.github/workflows/reusable/gitleaks.yml
+
+  # ── STAGE 1 ───────────────────────────────────────────────────────────────
+  build:
+    name: Maven Build
+    needs: [secret-scan]
+    uses: ./.github/workflows/reusable/maven-build.yml
+    with:
+      java-version: '21'
+      skip-tests: true
+
+  # ── STAGE 2 — Tests + SAST (parallel) ────────────────────────────────────
+  unit-tests:
+    name: Unit Tests
+    needs: [build]
+    uses: ./.github/workflows/reusable/unit-tests.yml
+    with:
+      java-version: '21'
+    secrets: inherit
+
+  integration-tests:
+    name: Integration Tests
+    needs: [build]
+    uses: ./.github/workflows/reusable/integration-tests.yml
+    with:
+      java-version: '21'
+
+  semgrep:
+    name: Semgrep SAST
+    needs: [secret-scan]
+    uses: ./.github/workflows/reusable/semgrep.yml
+    secrets: inherit
+
+  snyk-deps:
+    name: Snyk Dependencies
+    needs: [build]
+    uses: ./.github/workflows/reusable/snyk-dependencies.yml
+    with:
+      severity-threshold: 'high'
+    secrets: inherit
+
+  # ── STAGE 3 ───────────────────────────────────────────────────────────────
+  sonarqube:
+    name: SonarQube
+    needs: [unit-tests]
+    uses: ./.github/workflows/reusable/sonarqube.yml
+    with:
+      java-version: '21'
+      jacoco-artifact: ${{ needs.unit-tests.outputs.jacoco-artifact }}
+    secrets: inherit
+
+  # ── STAGE 4 — Docker (main + manual override only) ───────────────────────
+  docker:
+    name: Docker Build & Push
+    needs: [unit-tests, integration-tests, sonarqube, semgrep, snyk-deps]
+    # Hard gate: all security and quality checks must succeed before pushing
+    if: >-
+      always() &&
+      needs.unit-tests.result        == 'success' &&
+      needs.integration-tests.result == 'success' &&
+      needs.sonarqube.result         == 'success' &&
+      needs.semgrep.result           == 'success' &&
+      needs.snyk-deps.result         == 'success' &&
+      (github.ref == 'refs/heads/main' || inputs.force-docker-push == 'true')
+    uses: ./.github/workflows/reusable/docker-publish.yml
+    with:
+      image-name: ${{ vars.DOCKERHUB_USERNAME }}/account-lab
+      tags: |
+        type=sha,prefix=sha-,format=short
+        type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+        type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+      push: true
+      sign: true
+      skip-tests: true
+    secrets: inherit
+
+  # ── STAGE 5 — Container security (parallel) ───────────────────────────────
+  trivy:
+    name: Trivy Scan
+    needs: [docker]
+    if: needs.docker.result == 'success'
+    uses: ./.github/workflows/reusable/trivy.yml
+    with:
+      image: ${{ needs.docker.outputs.image-ref }}
+      severity: 'CRITICAL,HIGH'
+      exit-code: 1
+
+  snyk-container:
+    name: Snyk Container
+    needs: [docker]
+    if: needs.docker.result == 'success'
+    uses: ./.github/workflows/reusable/snyk-container.yml
+    with:
+      image: ${{ needs.docker.outputs.image-ref }}
+    secrets: inherit
+
+  # ── STAGE 6 ───────────────────────────────────────────────────────────────
+  sbom:
+    name: SBOM (Syft)
+    needs: [docker]
+    if: needs.docker.result == 'success'
+    uses: ./.github/workflows/reusable/sbom.yml
+    with:
+      image: ${{ needs.docker.outputs.image-ref }}

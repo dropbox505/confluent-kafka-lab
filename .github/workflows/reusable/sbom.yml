@@ -1,0 +1,44 @@
+name: Reusable — SBOM Generation (Syft)
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: 'Container image reference for image-level SBOM'
+        type: string
+        required: true
+    outputs:
+      sbom-artifact:
+        description: 'Uploaded SBOM artifact name prefix'
+        value: sbom-${{ github.run_id }}
+
+jobs:
+  sbom:
+    name: SBOM Generation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # SPDX format: standard, toolchain-agnostic, good for compliance/legal
+      - name: Generate SBOM from container image (SPDX-JSON)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ inputs.image }}
+          format: spdx-json
+          output-file: sbom-image.spdx.json
+          artifact-name: sbom-image-${{ github.run_id }}.spdx.json
+          upload-artifact: true
+          upload-release-assets: true
+
+      # CycloneDX format: more widely supported by security tooling (OWASP, Dependency-Track)
+      - name: Generate SBOM from source (CycloneDX-JSON)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom-source.cyclonedx.json
+          artifact-name: sbom-source-${{ github.run_id }}.cyclonedx.json
+          upload-artifact: true
+          upload-release-assets: true

@@ -1,0 +1,61 @@
+name: Reusable — SonarQube Analysis
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        type: string
+        default: '21'
+      jacoco-artifact:
+        description: 'Artifact name containing the JaCoCo XML report'
+        type: string
+        default: ''
+    secrets:
+      SONAR_TOKEN:
+        required: true
+      SONAR_HOST_URL:
+        required: true
+
+jobs:
+  sonar:
+    name: SonarQube
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Shallow clones break blame and new-code detection
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: temurin
+          cache: maven
+
+      - name: Download JaCoCo report
+        if: inputs.jacoco-artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.jacoco-artifact }}
+          path: target/site/jacoco/
+
+      # -DskipTests: code was already compiled+tested in earlier pipeline stages.
+      # sonar:sonar must run after the verify lifecycle so bytecode is available.
+      - name: SonarQube scan
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          mvn --batch-mode --no-transfer-progress \
+            -DskipTests=true \
+            verify sonar:sonar \
+            -Dsonar.projectKey=com.cflt.account.lab:account-lab \
+            -Dsonar.projectName="Confluent Kafka Lab" \
+            -Dsonar.host.url="${SONAR_HOST_URL}" \
+            -Dsonar.token="${SONAR_TOKEN}" \
+            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
+            -Dsonar.java.source=21 \
+            -Dsonar.qualitygate.wait=true \
+            -Dsonar.qualitygate.timeout=300

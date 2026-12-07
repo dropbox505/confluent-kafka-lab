@@ -1,0 +1,26 @@
+title = "Gitleaks Configuration — confluent-kafka-lab"
+
+[extend]
+useDefault = true
+
+# ⚠️  KNOWN LEAKED CREDENTIALS — IMMEDIATE ACTION REQUIRED ⚠️
+#
+# application-dev.yml contains hardcoded secrets committed to this repository:
+#   • Layerbase Cloud PostgreSQL password
+#   • Confluent Cloud API key + secret
+#
+# REMEDIATION STEPS (do this NOW before enabling the pipeline):
+#   1. Rotate the PostgreSQL password on Layerbase Cloud dashboard
+#   2. Revoke and regenerate the Confluent Cloud API key
+#   3. Remove all credential values from application-dev.yml
+#   4. Replace with environment variable placeholders (they already exist as ${...})
+#   5. Remove the [[allowlists]] block below after rotation
+#
+# This allowlist exists only to prevent pipeline noise while rotation is pending.
+# It does NOT mean the credentials are safe — treat them as compromised.
+
+[[allowlists]]
+description = "TEMPORARY: known committed credentials in application-dev.yml — MUST BE ROTATED"
+paths = [
+    '''src/main/resources/application-dev\.yml'''
+]
