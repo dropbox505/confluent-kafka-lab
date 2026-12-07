@@ -1,19 +1,30 @@
 name: CI — Continuous Integration
 
-# Trunk-based strategy: main is the trunk; short-lived branches merge via PR.
-# This workflow runs on direct pushes to main and all feature/fix branches.
-# Pushes to feature/* run all checks but skip Docker push (main-only).
+# ─────────────────────────────────────────────────────────────────────────────
+# HOW THIS WORKFLOW IS TRIGGERED:
+#
+#   Feature branches:
+#     1. Developer pushes to feature/** / fix/** / hotfix/**
+#     2. feature-build.yml triggers automatically → runs Maven build
+#     3. Build succeeds → feature-build.yml dispatches THIS workflow on the
+#        same branch via workflow_dispatch
+#     4. This workflow runs all security, test and quality gates
+#
+#   Main branch:
+#     Triggered directly on push (after a PR merges)
+#     Runs all gates + Docker build/push/sign + container scan + SBOM
+# ─────────────────────────────────────────────────────────────────────────────
 
 on:
+  # Direct trigger on main (post-merge)
   push:
     branches:
       - main
-      - 'feature/**'
-      - 'fix/**'
-      - 'hotfix/**'
     paths-ignore:
       - '**.md'
       - 'docs/**'
+
+  # Triggered by feature-build.yml after a successful Maven build on a feature branch
   workflow_dispatch:
     inputs:
       force-docker-push:
@@ -116,7 +127,7 @@ jobs:
       needs.sonarqube.result         == 'success' &&
       needs.semgrep.result           == 'success' &&
       needs.snyk-deps.result         == 'success' &&
-      (github.ref == 'refs/heads/main' || inputs.force-docker-push == 'true')
+      (github.ref == 'refs/heads/main' || inputs.force-docker-push == true)
     uses: ./.github/workflows/reusable/docker-publish.yml
     with:
       image-name: ${{ vars.DOCKERHUB_USERNAME }}/account-lab
