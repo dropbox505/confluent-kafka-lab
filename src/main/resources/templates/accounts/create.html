@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${editing} ? 'Edit account · Account Center' : 'Create account · Account Center'">Create account</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell narrow-shell account-form-shell" tabindex="-1">
+    <section class="page-heading form-page-heading">
+        <div class="form-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path><path d="M16 14v4m-2-2h4"></path></svg>
+        </div>
+        <div class="form-hero-copy">
+            <p class="eyebrow" th:text="${editing} ? 'ACCOUNT DETAILS' : 'ACCOUNT MANAGEMENT'">ACCOUNT MANAGEMENT</p>
+            <h1 th:text="${editing} ? 'Edit account' : 'Create an account'">Create an account</h1>
+            <p class="muted" th:text="${editing} ? 'Update the account details below.' : 'Publish account details to Kafka without storing them in this application.'">
+                Publish account details to Kafka without storing them in this application.
+            </p>
+        </div>
+        <img class="form-hero-illustration create-illustration" th:src="@{/images/account-create-illustration.svg}"
+             alt="" aria-hidden="true" width="160" height="132">
+        <div class="form-hero-note">
+            <span class="required">*</span>
+            <span>Required fields</span>
+        </div>
+    </section>
+
+    <div class="alert alert-success" th:if="${published}" role="status">
+        Account event published to Kafka. This application does not store the submitted account.
+    </div>
+    <div class="alert alert-error" th:if="${saveError}" th:text="${saveError}" role="alert"></div>
+    <form class="panel form-panel account-form"
+          th:action="${editing} ? @{/accounts/edit/{id}(id=${accountId})} : @{/accounts/new}"
+          th:object="${accountForm}" method="post">
+        <input type="hidden" th:field="*{submissionId}">
+        <div class="form-intro">
+            <span class="form-intro-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.3 3.2 7.7 7.5 9.5 4.3-1.8 7.5-5.2 7.5-9.5V6L12 3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
+            </span>
+            <span>
+                <strong th:text="${editing} ? 'Update account profile' : 'Account profile'">Account profile</strong>
+                <small th:text="${editing} ? 'Changes will be saved to this account.' : 'Account number and ID are generated for the event before publishing.'">
+                Account number and ID are generated for the event before publishing.
+                </small>
+            </span>
+        </div>
+        <div class="form-grid">
+            <div class="form-section-heading">
+                <span class="form-section-number">01</span>
+                <span><strong>Account holder</strong><small>Who owns this account?</small></span>
+            </div>
+            <label class="form-field">
+                Customer ID <span class="required">*</span>
+                <input type="text" th:field="*{customerId}" maxlength="30" placeholder="e.g. CUST-10024" autocomplete="off" required>
+                <span class="field-error" th:errors="*{customerId}"></span>
+            </label>
+            <label class="form-field">
+                Account holder name <span class="required">*</span>
+                <input type="text" th:field="*{accountHolderName}" maxlength="200" placeholder="Enter the account holder's full name" autocomplete="name" required>
+                <span class="field-error" th:errors="*{accountHolderName}"></span>
+            </label>
+            <div class="form-section-heading">
+                <span class="form-section-number">02</span>
+                <span><strong>Account setup</strong><small>Choose the account type, status, and opening date.</small></span>
+            </div>
+            <label class="form-field">
+                Account type <span class="required">*</span>
+                <select th:field="*{accountType}" required>
+                    <option th:each="type : ${accountTypes}" th:value="${type}" th:text="${type}"
+                            th:selected="${type == accountForm.accountType}"></option>
+                </select>
+                <span class="field-error" th:errors="*{accountType}"></span>
+            </label>
+            <label class="form-field">
+                Status <span class="required">*</span>
+                <select th:field="*{status}" required>
+                    <option th:each="status : ${accountStatuses}" th:value="${status}" th:text="${status}"
+                            th:selected="${status == accountForm.status}"></option>
+                </select>
+                <span class="field-error" th:errors="*{status}"></span>
+            </label>
+            <label class="form-field">
+                Currency <span class="required">*</span>
+                <input type="text" th:field="*{currency}" minlength="3" maxlength="3" placeholder="USD" autocapitalize="characters" required>
+                <span class="field-hint">Use a 3-letter currency code, such as USD.</span>
+                <span class="field-error" th:errors="*{currency}"></span>
+            </label>
+            <label class="form-field">
+                Opened date <span class="required">*</span>
+                <input type="date" th:field="*{openedDate}" required>
+                <span class="field-error" th:errors="*{openedDate}"></span>
+            </label>
+            <div class="form-section-heading">
+                <span class="form-section-number">03</span>
+                <span><strong>Balances and rates</strong><small>Enter amounts in the selected currency.</small></span>
+            </div>
+            <label class="form-field">
+                Balance <span class="required">*</span>
+                <input type="number" th:field="*{balance}" min="0" step="0.01" required>
+                <span class="field-error" th:errors="*{balance}"></span>
+            </label>
+            <label class="form-field">
+                Available balance <span class="required">*</span>
+                <input type="number" th:field="*{availableBalance}" min="0" step="0.01" required>
+                <span class="field-error" th:errors="*{availableBalance}"></span>
+            </label>
+            <label class="form-field">
+                Overdraft limit
+                <input type="number" th:field="*{overdraftLimit}" min="0" step="0.01">
+                <span class="field-error" th:errors="*{overdraftLimit}"></span>
+            </label>
+            <label class="form-field">
+                Interest rate (%)
+                <input type="number" th:field="*{interestRate}" min="0" step="0.01">
+                <span class="field-error" th:errors="*{interestRate}"></span>
+            </label>
+            <div class="form-section-heading">
+                <span class="form-section-number">04</span>
+                <span><strong>Branch and contact</strong><small>Optional routing and contact information.</small></span>
+            </div>
+            <label class="form-field">
+                Branch code
+                <input type="text" th:field="*{branchCode}" maxlength="20">
+                <span class="field-error" th:errors="*{branchCode}"></span>
+            </label>
+            <label class="form-field">
+                Bank code
+                <input type="text" th:field="*{bankCode}" maxlength="11">
+                <span class="field-error" th:errors="*{bankCode}"></span>
+            </label>
+            <label class="form-field">
+                IBAN
+                <input type="text" th:field="*{iban}" maxlength="34">
+                <span class="field-error" th:errors="*{iban}"></span>
+            </label>
+            <label class="form-field">
+                Email
+                <input type="email" th:field="*{email}" maxlength="254" placeholder="name@example.com" autocomplete="email">
+                <span class="field-error" th:errors="*{email}"></span>
+            </label>
+            <label class="form-field">
+                Phone number
+                <input type="tel" th:field="*{phoneNumber}" maxlength="20" placeholder="Include country code" autocomplete="tel">
+                <span class="field-error" th:errors="*{phoneNumber}"></span>
+            </label>
+        </div>
+        <div class="sample-note" th:if="${!editing}">
+            <span class="sample-note-icon" aria-hidden="true">i</span>
+            <span>Sample values are pre-filled. Review or edit them before publishing.</span>
+        </div>
+        <div class="form-actions">
+            <a class="button button-secondary"
+               th:href="${editing} ? @{/accounts/view/{id}(id=${accountId})} : @{/accounts}">Cancel</a>
+            <button class="button button-primary" type="submit"
+                    th:text="${editing} ? 'Update account' : 'Publish account'">Publish account</button>
+        </div>
+    </form>
+</main>
+</body>
+</html>

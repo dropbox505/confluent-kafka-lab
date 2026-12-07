@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account not found · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell narrow-shell not-found-page" tabindex="-1">
+    <section class="panel empty-state not-found-card">
+        <span class="not-found-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4M8 11h5"></path></svg>
+        </span>
+        <p class="eyebrow">ACCOUNT DIRECTORY</p>
+        <h1>We couldn't find that account</h1>
+        <p class="empty-state-description">No account record matched this ID:</p>
+        <code class="not-found-reference" th:text="${accountId}"></code>
+        <div class="not-found-actions">
+            <a class="button button-primary" th:href="@{/accounts/lookup}">Search again</a>
+            <a class="button button-secondary" th:href="@{/accounts}">Back to overview</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

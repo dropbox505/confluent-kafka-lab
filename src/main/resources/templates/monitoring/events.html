@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Processed account events · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1">
+
+    <section class="page-heading monitoring-detail-heading">
+        <div class="monitoring-detail-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+        </div>
+        <div class="monitoring-detail-copy">
+            <p class="eyebrow">KAFKA EVENT DETAILS</p>
+            <h1 th:text="${today} ? 'Messages processed today' : 'All processed transactions'">Processed account events</h1>
+            <p class="muted" th:if="${today}">Unique account events committed since midnight UTC. Account JSON shows the current stored account state, not the original Kafka snapshot.</p>
+            <p class="muted" th:unless="${today}">Persisted, deduplicated account-consumer events. Account JSON shows the current stored account state, not the original Kafka snapshot.</p>
+        </div>
+        <div class="monitoring-detail-actions">
+            <a class="button button-secondary" th:classappend="${today} ? ' is-active' : ''"
+               th:href="@{/monitoring/events(today=true)}">Today's messages</a>
+            <a class="button button-secondary" th:classappend="${!today} ? ' is-active' : ''"
+               th:href="@{/monitoring/events}">All processed</a>
+            <a class="button button-secondary" th:href="@{/monitoring}">Back to monitoring</a>
+        </div>
+    </section>
+
+    <section class="panel table-panel" th:if="${eventPage.hasContent()}">
+        <div class="table-summary">
+            <div>
+                <p class="eyebrow">PERSISTED EVENTS</p>
+                <strong class="table-result-count"
+                        th:text="|${eventPage.numberOfElements} shown on this page · ${eventPage.totalElements} total|">
+                    Events shown
+                </strong>
+            </div>
+            <span class="table-sort-note">Newest processed first</span>
+        </div>
+        <div class="table-scroll">
+            <table class="results-table monitoring-detail-table" aria-label="Processed account events">
+                <thead>
+                <tr>
+                    <th scope="col">Event type</th>
+                    <th scope="col">Event ID</th>
+                    <th scope="col">Occurred at</th>
+                    <th scope="col">Processed at</th>
+                    <th scope="col">Full JSON</th>
+                    <th scope="col">Account JSON (current)</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="event : ${eventPage.content}">
+                    <td th:text="${event.eventType()}">ACCOUNT_CREATED</td>
+                    <td class="monitoring-monospace" th:text="${event.eventId()}">Event ID</td>
+                    <td class="monitoring-monospace"
+                        th:text="${#temporals.format(event.occurredAt(), 'yyyy-MM-dd HH:mm:ss')}">Occurred at</td>
+                    <td class="monitoring-monospace"
+                        th:text="${event.processedAt() != null ? #temporals.format(event.processedAt(), 'yyyy-MM-dd HH:mm:ss') : '—'}">Processed at</td>
+                    <td>
+                        <details class="monitor-json-details">
+                            <summary>View JSON</summary>
+                            <pre th:text="${event.json()}">{ }</pre>
+                        </details>
+                    </td>
+                    <td>
+                        <details class="monitor-json-details" th:if="${event.accountJson() != null}">
+                            <summary>View account JSON</summary>
+                            <pre th:text="${event.accountJson()}">{ }</pre>
+                        </details>
+                        <span class="monitoring-missing-account" th:if="${event.accountJson() == null}">
+                            Account record unavailable
+                        </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <nav class="pagination" th:if="${eventPage.totalPages > 1}" aria-label="Processed event pages">
+        <a class="button button-secondary" th:if="${eventPage.hasPrevious()}"
+           th:href="@{/monitoring/events(today=${today},page=${eventPage.number - 1})}">Previous</a>
+        <span class="pagination-label"
+              th:text="'Page ' + (${eventPage.number} + 1) + ' of ' + ${eventPage.totalPages}">Page 1</span>
+        <a class="button button-secondary" th:if="${eventPage.hasNext()}"
+           th:href="@{/monitoring/events(today=${today},page=${eventPage.number + 1})}">Next</a>
+    </nav>
+
+    <section class="panel empty-state" th:if="${eventPage.empty}">
+        <span class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </span>
+        <p class="eyebrow">NO EVENTS</p>
+        <h2 th:text="${today} ? 'No messages processed today' : 'No transactions processed yet'">No events</h2>
+        <p class="empty-state-description">Processed event details will appear here after account events are committed.</p>
+        <a class="button button-secondary" th:href="@{/monitoring}">Back to monitoring</a>
+    </section>
+
+</main>
+</body>
+</html>

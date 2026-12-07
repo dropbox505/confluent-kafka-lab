@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Audit log · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1">
+
+    <section class="page-heading monitoring-detail-heading monitoring-detail-heading-violet">
+        <div class="monitoring-detail-icon monitoring-detail-icon-violet" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </div>
+        <div class="monitoring-detail-copy">
+            <p class="eyebrow">AUDIT SERVICE</p>
+            <h1>Audit log</h1>
+            <p class="muted">Tamper-evident record of every account and notification event. Each entry is stored exactly once using idempotent inserts.</p>
+        </div>
+        <div class="monitoring-detail-actions">
+            <a class="button button-secondary" th:href="@{/notifications}">Notifications</a>
+            <a class="button button-secondary" th:href="@{/monitoring}">Kafka metrics</a>
+        </div>
+    </section>
+
+    <section class="metric-grid audit-metric-grid" aria-label="Audit summary">
+        <a class="metric-card metric-card-total" th:href="@{/audit}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Total events</span>
+                <strong class="metric-value" th:text="${totalCount}">0</strong>
+            </span>
+            <span class="metric-hint">View all <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="metric-card metric-card-active" th:href="@{/audit(category='ACCOUNT')}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Account</span>
+                <strong class="metric-value" th:text="${accountCount}">0</strong>
+            </span>
+            <span class="metric-hint">Filter <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="metric-card metric-card-pending" th:href="@{/audit(category='NOTIFICATION')}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Notification</span>
+                <strong class="metric-value" th:text="${notificationCount}">0</strong>
+            </span>
+            <span class="metric-hint">Filter <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="metric-card" th:href="@{/audit(category='SYSTEM')}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">System</span>
+                <strong class="metric-value" th:text="${systemCount}">0</strong>
+            </span>
+            <span class="metric-hint">Filter <span aria-hidden="true">→</span></span>
+        </a>
+    </section>
+
+    <section class="panel filter-bar-panel" aria-label="Audit filters">
+        <form method="get" th:action="@{/audit}" class="filter-form" role="search" aria-label="Filter audit log">
+            <div class="filter-form-row">
+                <div>
+                    <label for="categoryFilter" class="filter-form-label">Category</label>
+                    <select id="categoryFilter" name="category" class="form-input filter-select--md">
+                        <option value="">All categories</option>
+                        <option th:each="cat : ${categories}"
+                                th:value="${cat.name()}"
+                                th:text="${cat.name()}"
+                                th:selected="${cat.name() == selectedCategory}">ACCOUNT</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="searchFilter" class="filter-form-label">Event type</label>
+                    <input id="searchFilter" type="text" name="search" class="form-input filter-input--lg"
+                           placeholder="Search event type…"
+                           aria-label="Search by event type"
+                           th:value="${search}"/>
+                </div>
+                <button type="submit" class="button button-primary">Apply filter</button>
+                <a class="button button-secondary" th:href="@{/audit}">Clear</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel table-panel" th:if="${not #lists.isEmpty(auditEvents)}">
+        <div class="table-summary">
+            <div>
+                <p class="eyebrow">AUDIT RECORDS</p>
+                <strong class="table-result-count"
+                        th:text="|${#lists.size(auditEvents)} shown · ${totalCount} total|">
+                    Audit events
+                </strong>
+            </div>
+            <span class="table-sort-note">Newest first</span>
+        </div>
+        <div class="table-scroll">
+            <table class="results-table monitoring-detail-table" aria-label="Audit log">
+                <thead>
+                <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">Event type</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">Correlation ID</th>
+                    <th scope="col">Occurred at</th>
+                    <th scope="col">Summary</th>
+                    <th scope="col">Detail</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${auditEvents}">
+                    <td>
+                        <span class="audit-category-pill"
+                              th:attr="data-category=${entry.category.name()}"
+                              th:text="${entry.category.name()}">ACCOUNT</span>
+                    </td>
+                    <td>
+                        <span class="status-pill"
+                              th:attr="data-status=${entry.eventType}"
+                              th:text="${entry.eventType}">EVENT_TYPE</span>
+                    </td>
+                    <td th:text="${entry.actorId}">service</td>
+                    <td class="monitoring-monospace"
+                        th:text="${entry.correlationId != null ? #strings.abbreviate(entry.correlationId, 20) : '—'}">—</td>
+                    <td class="monitoring-monospace"
+                        th:text="${#temporals.format(entry.occurredAt, 'yyyy-MM-dd HH:mm:ss')}">—</td>
+                    <td th:text="${#strings.abbreviate(entry.summary, 60)}">Summary…</td>
+                    <td>
+                        <a class="text-link" th:href="@{/audit/{id}(id=${entry.auditId})}">View →</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <nav class="pagination" th:if="${totalPages > 1}" aria-label="Audit log pages">
+        <a class="button button-secondary" th:if="${hasPrevious}"
+           th:href="@{/audit(page=${currentPage - 1},category=${selectedCategory},search=${search})}">Previous</a>
+        <span class="pagination-label"
+              th:text="'Page ' + (${currentPage} + 1) + ' of ' + ${totalPages}">Page 1</span>
+        <a class="button button-secondary" th:if="${hasNext}"
+           th:href="@{/audit(page=${currentPage + 1},category=${selectedCategory},search=${search})}">Next</a>
+    </nav>
+
+    <section class="panel empty-state" th:if="${#lists.isEmpty(auditEvents)}">
+        <span class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </span>
+        <p class="eyebrow">NO AUDIT EVENTS</p>
+        <h2 th:text="${selectedCategory != null or (search != null and !search.blank)} ? 'No events match your filter' : 'No audit events yet'">No events</h2>
+        <p class="empty-state-description">
+            Audit events are published to <code>audit-topic</code> after every account and notification event is committed.
+        </p>
+        <a class="button button-secondary" th:href="@{/audit}">Clear filters</a>
+    </section>
+
+</main>
+</body>
+</html>

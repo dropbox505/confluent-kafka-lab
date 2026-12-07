@@ -1,0 +1,126 @@
+app:
+  kafka:
+    consumer:
+      log-full-payload: false
+    dlt:
+      group-id: accounts-dlt-persistence
+    audit:
+      group-id: audit-group
+    notification:
+      group-id: notification-group
+    retry:
+      relay-group-id: accounts-retry-relay
+      batch-size: 25
+      initial-delay: 2s
+      instance-id: ${INSTANCE_ID:${random.uuid}}
+      lease-duration: 5m
+      max-attempts: 5
+      max-delay: 5m
+      max-publish-attempts: 8
+      scheduler-delay: 1000
+  notification:
+    enabled-channels:
+      - EMAIL
+      - SMS
+      - PUSH
+deadletterqueue:
+  context:
+    headers:
+      enable: true
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:8080}
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/accounts?sslmode=require}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    hikari:
+      connection-timeout: 30000
+      idle-timeout: 300000
+      max-lifetime: 600000
+      keepalive-time: 60000
+      maximum-pool-size: 10
+      minimum-idle: 2
+      pool-name: cflt-kafka-lab
+      validation-timeout: 5000    
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
+  jpa:
+    hibernate:
+      ddl-auto: ${HIBERNATE_DDL_AUTO:validate}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-921jm.us-east-2.aws.confluent.cloud:9092}
+    properties:
+      sasl:
+        jaas:
+          config: org.apache.kafka.common.security.plain.PlainLoginModule required username='${KAFKA_USERNAME:QXPCG2ID6FP7VCJL}' password='${KAFKA_PASSWORD:cfltS2CI9jaR6QnsPvSIwySByTd6pUxVeYFLuvtgqyvromcOgTMeV/MeWqb7Nh/g}';
+        mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      security:
+        protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
+    consumer:
+      enable-auto-commit: false
+      group-id: accounts-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        max:
+          poll:
+            interval:
+              ms: 300000
+            records: 100
+        partition:
+          assignment:
+            strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        spring:
+          deserializer:
+            value:
+              delegate:
+                class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+          json:
+            trusted:
+              packages: com.cflt.account.lab.dto
+            use:
+              type:
+                headers: false
+            value:
+              default:
+                type: com.cflt.account.lab.dto.AccountDto
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+    listener:
+      ack-mode: record
+      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:3}
+      observation-enabled: true
+    producer:
+      acks: all
+      batch-size: 65536
+      compression-type: lz4
+      properties:
+        delivery:
+          timeout:
+            ms: 120000
+        enable:
+          idempotence: true
+        linger:
+          ms: 5
+        max:
+          in:
+            flight:
+              requests:
+                per:
+                  connection: 5
+        request:
+          timeout:
+            ms: 30000
+    topics:
+      accounts: accounts-topic
+      accounts-dlt: accounts-topic.DLT
+      accounts-retry: accounts-topic.retry
+      notification: notification-topic
+      audit: audit-topic
+      min-in-sync-replicas: 2
+      partitions: 3
+      replicas: 3

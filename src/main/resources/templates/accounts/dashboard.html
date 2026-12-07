@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Overview · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell" tabindex="-1">
+    <section class="page-heading dashboard-heading">
+        <div>
+            <p class="eyebrow">YOUR PORTFOLIO</p>
+            <h1>Account overview</h1>
+            <p class="muted">A clear view of your accounts and their current status.</p>
+        </div>
+        <img class="dashboard-illustration" th:src="@{/images/account-overview-illustration.svg}"
+             alt="" aria-hidden="true" width="180" height="140">
+        <div class="page-heading-actions">
+            <a class="button button-secondary" th:href="@{/accounts/search}">Browse accounts</a>
+            <a class="button button-primary" th:href="@{/accounts/new}">Create account</a>
+        </div>
+    </section>
+
+    <div class="alert alert-success" th:if="${generatedCount != null}"
+         th:text="|Saved ${generatedCount} of ${requestedCount} requested accounts.|"></div>
+    <div class="alert alert-success" th:if="${publishedCount != null and publishedFailed == 0}"
+         th:text="|Published ${publishedCount} of ${publishedRequested} accounts to Kafka. The consumer will process and persist them shortly.|"></div>
+    <div class="alert alert-warning" th:if="${publishedCount != null and publishedFailed > 0}"
+         th:text="|Published ${publishedCount} of ${publishedRequested} accounts to Kafka — ${publishedFailed} failed to send.|"></div>
+    <div class="alert alert-success" th:if="${accountDeleted}">
+        Account soft-deleted. The record is retained but excluded from account lists and counts.
+    </div>
+    <section class="metric-grid" aria-label="Account summary">
+        <a class="metric-card metric-card-total" th:href="@{/accounts/search}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Total accounts</span>
+                <strong class="metric-value" th:text="${totalAccounts}">0</strong>
+            </span>
+            <span class="metric-hint">View all <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="metric-card metric-card-active" th:href="@{/accounts/status/ACTIVE}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Active accounts</span>
+                <strong class="metric-value" th:text="${activeAccounts}">0</strong>
+            </span>
+            <span class="metric-hint">View active <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="metric-card metric-card-pending" th:href="@{/accounts/status/PENDING}">
+            <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+            </span>
+            <span class="metric-copy">
+                <span class="metric-label">Pending accounts</span>
+                <strong class="metric-value" th:text="${pendingAccounts}">0</strong>
+            </span>
+            <span class="metric-hint">View pending <span aria-hidden="true">→</span></span>
+        </a>
+    </section>
+
+    <section class="panel chart-panel">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">PORTFOLIO STATUS</p>
+                <h2>Accounts by status</h2>
+            </div>
+            <a class="text-link" th:href="@{/accounts/search}">Explore accounts <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="area-chart-wrap">
+            <canvas id="statusChart"
+                    th:attr="data-values=${chartValues},data-status-url-prefix=@{/accounts/status/}"
+                    aria-label="Area chart showing account counts by status. Click a data point to view that status."
+                    role="img"></canvas>
+        </div>
+    </section>
+
+    <section class="quick-actions" aria-label="Quick actions">
+        <a class="quick-action" th:href="@{/accounts/lookup}">
+            <span class="quick-action-icon" aria-hidden="true">⌕</span>
+            <span><strong>Find an account</strong><small>Search by number, ID, or customer</small></span>
+            <span class="quick-action-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="quick-action" th:href="@{/accounts/generate}">
+            <span class="quick-action-icon" aria-hidden="true">＋</span>
+            <span><strong>Generate sample accounts</strong><small>Quickly add realistic demo data</small></span>
+            <span class="quick-action-arrow" aria-hidden="true">→</span>
+        </a>
+    </section>
+</main>
+<script th:src="@{/js/account-status-chart.js}" defer></script>
+</body>
+</html>

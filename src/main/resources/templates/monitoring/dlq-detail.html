@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DLQ record JSON · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1">
+
+    <section class="page-heading monitoring-detail-heading monitoring-detail-heading-rose">
+        <div class="monitoring-detail-icon monitoring-detail-icon-rose" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><circle cx="12" cy="16.5" r=".5" fill="currentColor"/></svg>
+        </div>
+        <div class="monitoring-detail-copy">
+            <p class="eyebrow">KAFKA EVENT DETAILS</p>
+            <h1>Dead-letter record <span class="monitoring-monospace" th:text="${record.id()}">0</span></h1>
+            <p class="muted">Stored event payload and Kafka headers. Payloads are formatted as JSON when valid.</p>
+        </div>
+        <div class="monitoring-detail-actions">
+            <a class="button button-secondary" th:href="@{/monitoring/dlq(page=${returnPage})}">Back to DLQ messages</a>
+            <a class="button button-secondary" th:href="@{/monitoring}">Back to monitoring</a>
+        </div>
+    </section>
+
+    <section class="panel monitoring-record-panel" aria-label="Dead-letter record metadata">
+        <dl class="monitoring-record-grid">
+            <div><dt>Status</dt><dd><span class="monitoring-status" th:attr="data-status=${record.status()}"
+                                           th:text="${record.status()}">READY</span></dd></div>
+            <div><dt>Event ID</dt><dd class="monitoring-monospace" th:text="${record.eventId() != null ? record.eventId() : '—'}">Event ID</dd></div>
+            <div><dt>Correlation ID</dt><dd class="monitoring-monospace" th:text="${record.correlationId() != null ? record.correlationId() : '—'}">Correlation ID</dd></div>
+            <div><dt>Original topic position</dt><dd class="monitoring-monospace"
+                th:text="|${record.originalTopic()} · ${record.originalPartition()}@${record.originalOffset()}|">Topic position</dd></div>
+            <div><dt>Dead-letter topic position</dt><dd class="monitoring-monospace"
+                th:text="|${record.dltTopic()} · ${record.dltPartition()}@${record.dltOffset()}|">DLT position</dd></div>
+            <div><dt>Retries</dt><dd th:text="|${record.retryCount()} / ${record.maxRetryCount()}|">0 / 3</dd></div>
+            <div><dt>Publish attempts</dt><dd th:text="${record.publishAttempt()}">0</dd></div>
+            <div><dt>Next retry</dt><dd class="monitoring-monospace"
+                th:text="${record.nextRetryTime() != null ? #temporals.format(record.nextRetryTime(), 'yyyy-MM-dd HH:mm:ss z') : '—'}">Next retry</dd></div>
+            <div><dt>Error type</dt><dd th:text="${record.errorType() != null ? record.errorType() : '—'}">Error type</dd></div>
+            <div><dt>Received at</dt><dd class="monitoring-monospace"
+                th:text="${#temporals.format(record.createdAt(), 'yyyy-MM-dd HH:mm:ss z')}">Received at</dd></div>
+        </dl>
+    </section>
+
+    <section class="panel monitoring-json-panel monitoring-json-panel--rose">
+        <div class="monitoring-json-heading">
+            <div>
+                <p class="eyebrow">STORED MESSAGE</p>
+                <h2>Kafka payload</h2>
+            </div>
+            <span class="monitoring-json-format" th:text="${payload.format()}">JSON</span>
+        </div>
+        <pre class="monitoring-json-block" th:text="${payload.content()}">{ }</pre>
+    </section>
+
+    <section class="panel monitoring-json-panel monitoring-json-panel--indigo">
+        <div class="monitoring-json-heading">
+            <div>
+                <p class="eyebrow">STORED HEADERS</p>
+                <h2>Kafka headers JSON</h2>
+            </div>
+            <span class="monitoring-json-format">JSON</span>
+        </div>
+        <pre class="monitoring-json-block" th:text="${headersJson}">{ }</pre>
+    </section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<header class="site-header" th:fragment="navigation">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <a class="brand" th:href="@{/accounts}">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>Account Center</span>
+    </a>
+    <nav class="site-navigation" aria-label="Main navigation">
+        <a th:href="@{/accounts}"
+           th:attr="aria-current=${currentUri == '/accounts' ? 'page' : null}">Overview</a>
+        <a th:href="@{/accounts/search}"
+           th:attr="aria-current=${currentUri.startsWith('/accounts/search') or currentUri.startsWith('/accounts/status') ? 'page' : null}">Accounts</a>
+        <a th:href="@{/accounts/lookup}"
+           th:attr="aria-current=${currentUri.startsWith('/accounts/lookup') ? 'page' : null}">Find account</a>
+        <a th:href="@{/accounts/generate}"
+           th:attr="aria-current=${currentUri.startsWith('/accounts/generate') ? 'page' : null}">Generate</a>
+        <a th:href="@{/monitoring}"
+           th:attr="aria-current=${currentUri.startsWith('/monitoring') ? 'page' : null}">Kafka metrics</a>
+        <a th:href="@{/notifications}"
+           th:attr="aria-current=${currentUri.startsWith('/notifications') ? 'page' : null}">Notifications</a>
+        <a th:href="@{/audit}"
+           th:attr="aria-current=${currentUri.startsWith('/audit') ? 'page' : null}">Audit log</a>
+        <a class="nav-api-link" th:href="@{/swagger-ui/index.html}">API docs</a>
+    </nav>
+</header>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Find an account · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell narrow-shell lookup-page" tabindex="-1">
+    <section class="page-heading form-page-heading lookup-page-heading">
+        <div class="form-hero-icon lookup-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4"></path></svg>
+        </div>
+        <div class="form-hero-copy">
+            <p class="eyebrow">ACCOUNT DIRECTORY</p>
+            <h1>Find account information</h1>
+            <p class="muted">Find a specific account or view every account linked to a customer.</p>
+        </div>
+        <img class="form-hero-illustration lookup-illustration" th:src="@{/images/account-lookup-illustration.svg}"
+             alt="" aria-hidden="true" width="160" height="132">
+    </section>
+    <form class="panel lookup-panel lookup-card" th:action="@{/accounts/lookup/results}" method="get">
+        <div class="lookup-card-heading">
+            <span class="lookup-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4"></path></svg>
+            </span>
+            <span>
+                <strong>Search the account directory</strong>
+                <small>Choose an identifier, then enter its exact value.</small>
+            </span>
+        </div>
+        <label class="lookup-field" for="searchBy">
+            Search identifier
+            <select id="searchBy" name="searchBy">
+                <option value="accountNumber">Account number</option>
+                <option value="accountId">Account ID</option>
+                <option value="customerId">Customer ID</option>
+            </select>
+        </label>
+        <label class="lookup-field" for="value">
+            Search value
+            <span class="search-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4"></path></svg>
+                <input id="value" name="value" type="search" placeholder="Enter an account number, ID, or customer ID"
+                       autocomplete="off" required autofocus>
+            </span>
+            <span class="field-hint">Account searches use an exact match. Customer ID returns all linked accounts.</span>
+        </label>
+        <button class="button button-primary lookup-submit" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4"></path></svg>
+            Search accounts
+        </button>
+    </form>
+    <section class="lookup-methods" aria-labelledby="lookup-methods-title">
+        <div class="lookup-methods-heading">
+            <div>
+                <p class="eyebrow">PICK THE RIGHT ID</p>
+                <h2 id="lookup-methods-title">What can you search for?</h2>
+            </div>
+            <a class="text-link" th:href="@{/accounts/search}">Browse all accounts <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="lookup-method-grid">
+            <article class="lookup-method-card">
+                <span class="lookup-method-number">01</span>
+                <div><strong>Account number</strong><p>Open one account using its number, for example <code>ACCT-100024</code>.</p></div>
+            </article>
+            <article class="lookup-method-card">
+                <span class="lookup-method-number">02</span>
+                <div><strong>Account ID</strong><p>Find one specific account using its unique record ID.</p></div>
+            </article>
+            <article class="lookup-method-card">
+                <span class="lookup-method-number">03</span>
+                <div><strong>Customer ID</strong><p>List every account associated with a customer.</p></div>
+            </article>
+        </div>
+    </section>
+</main>
+</body>
+</html>

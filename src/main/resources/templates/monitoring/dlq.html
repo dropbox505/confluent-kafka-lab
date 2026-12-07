@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Unresolved dead-letter records · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1">
+
+    <section class="page-heading monitoring-detail-heading monitoring-detail-heading-rose">
+        <div class="monitoring-detail-icon monitoring-detail-icon-rose" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><circle cx="12" cy="16.5" r=".5" fill="currentColor"/></svg>
+        </div>
+        <div class="monitoring-detail-copy">
+            <p class="eyebrow">KAFKA EVENT DETAILS</p>
+            <h1>Unresolved DLQ messages</h1>
+            <p class="muted">Dead-letter records not yet successfully republished. Payloads and account keys are not displayed.</p>
+        </div>
+        <div class="monitoring-detail-actions">
+            <a class="button button-secondary" th:href="@{/monitoring}">Back to monitoring</a>
+        </div>
+    </section>
+
+    <section class="panel table-panel" th:if="${dlqPage.hasContent()}">
+        <div class="table-summary">
+            <div>
+                <p class="eyebrow">UNRESOLVED RECORDS</p>
+                <strong class="table-result-count"
+                        th:text="|${dlqPage.numberOfElements} shown on this page · ${dlqPage.totalElements} total|">
+                    DLQ records shown
+                </strong>
+            </div>
+            <span class="table-sort-note">Newest first</span>
+        </div>
+        <div class="table-scroll">
+            <table class="results-table monitoring-detail-table" aria-label="Unresolved dead-letter records">
+                <thead>
+                <tr>
+                    <th scope="col">Record</th>
+                    <th scope="col">Event ID</th>
+                    <th scope="col">Original topic position</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Retries</th>
+                    <th scope="col">Error type</th>
+                    <th scope="col">Received at</th>
+                    <th scope="col">Details</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="record : ${dlqPage.content}">
+                    <td class="monitoring-monospace" th:text="${record.id()}">0</td>
+                    <td class="monitoring-monospace" th:text="${record.eventId() != null ? record.eventId() : '—'}">Event ID</td>
+                    <td class="monitoring-monospace"
+                        th:text="|${record.originalTopic()} · ${record.originalPartition()}@${record.originalOffset()}|">
+                        accounts-topic · 0@0
+                    </td>
+                    <td><span class="monitoring-status" th:attr="data-status=${record.status()}"
+                              th:text="${record.status()}">READY</span></td>
+                    <td th:text="|${record.retryCount()} / ${record.maxRetryCount()}|">0 / 3</td>
+                    <td class="monitoring-error-type"
+                        th:text="${record.errorType() != null ? record.errorType() : '—'}">Error type</td>
+                    <td class="monitoring-monospace"
+                        th:text="${#temporals.format(record.createdAt(), 'yyyy-MM-dd HH:mm:ss')}">Received at</td>
+                    <td>
+                        <a class="account-number-link"
+                           th:href="@{/monitoring/dlq/{id}(id=${record.id()},page=${dlqPage.number})}">View JSON</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <nav class="pagination" th:if="${dlqPage.totalPages > 1}" aria-label="Dead-letter record pages">
+        <a class="button button-secondary" th:if="${dlqPage.hasPrevious()}"
+           th:href="@{/monitoring/dlq(page=${dlqPage.number - 1})}">Previous</a>
+        <span class="pagination-label"
+              th:text="'Page ' + (${dlqPage.number} + 1) + ' of ' + ${dlqPage.totalPages}">Page 1</span>
+        <a class="button button-secondary" th:if="${dlqPage.hasNext()}"
+           th:href="@{/monitoring/dlq(page=${dlqPage.number + 1})}">Next</a>
+    </nav>
+
+    <section class="panel empty-state" th:if="${dlqPage.empty}">
+        <span class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </span>
+        <p class="eyebrow">ALL CLEAR</p>
+        <h2>No unresolved DLQ messages</h2>
+        <p class="empty-state-description">Dead-letter records will appear here if a message cannot be processed.</p>
+        <a class="button button-secondary" th:href="@{/monitoring}">Back to monitoring</a>
+    </section>
+
+</main>
+</body>
+</html>

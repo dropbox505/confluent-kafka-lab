@@ -1,0 +1,101 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/accounts
+    password: ""
+  kafka:
+    bootstrap-servers: localhost:9092
+    properties:
+      security:
+        protocol: PLAINTEXT
+      sasl:
+        jaas:
+          config: ""
+    consumer:
+      group-id: accounts-group-dev
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring:
+          deserializer:
+            value:
+              delegate:
+                class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+          json:
+            value:
+              default:
+                type: com.cflt.account.lab.dto.AccountDto
+            trusted:
+              packages: com.cflt.account.lab.dto
+            use:
+              type:
+                headers: false
+        partition:
+          assignment:
+            strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        max:
+          poll:
+            records: 100
+            interval:
+              ms: 300000
+    listener:
+      ack-mode: record
+      concurrency: 1
+      observation-enabled: true
+    producer:
+      acks: all
+      batch-size: 65536
+      compression-type: lz4
+      properties:
+        enable:
+          idempotence: true
+        max:
+          in:
+            flight:
+              requests:
+                per:
+                  connection: 5
+        delivery:
+          timeout:
+            ms: 120000
+        request:
+          timeout:
+            ms: 30000
+        linger:
+          ms: 5
+    topics:
+      accounts: accounts-topic-dev
+      accounts-dlt: accounts-topic-dev.DLT
+      accounts-retry: accounts-topic-dev.retry
+      notification: notification-topic-dev
+      audit: audit-topic-dev
+      partitions: 1
+      replicas: 1
+      min-in-sync-replicas: 1
+deadletterqueue:
+  context:
+    headers:
+      enable: true
+app:
+  kafka:
+    audit:
+      group-id: audit-group-dev
+    dlt:
+      group-id: accounts-dlt-persistence-dev
+    notification:
+      group-id: notification-group-dev
+    retry:
+      relay-group-id: accounts-retry-relay-dev
+      batch-size: 25
+      initial-delay: 2s
+      instance-id: ${INSTANCE_ID:test-instance}
+      lease-duration: 5m
+      max-attempts: 5
+      max-delay: 5m
+      max-publish-attempts: 8
+      scheduler-delay: 1000
+  notification:
+    enabled-channels:
+      - EMAIL
+      - SMS
+      - PUSH

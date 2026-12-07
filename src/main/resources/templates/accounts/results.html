@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Accounts · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell results-shell" tabindex="-1">
+    <section class="page-heading results-heading">
+        <div class="results-heading-copy">
+            <div class="heading-kicker">
+                <span class="heading-kicker-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"></path><circle cx="8" cy="5" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="10" cy="19" r="1"></circle></svg>
+                </span>
+                <p class="eyebrow" th:text="${browseAccounts} ? 'ACCOUNT DIRECTORY' : 'SEARCH RESULTS'">SEARCH RESULTS</p>
+            </div>
+            <h1 th:if="${browseAccounts}">Browse accounts</h1>
+            <h1 th:if="${status == null and !browseAccounts}">Account results</h1>
+            <h1 th:if="${status != null and !browseAccounts}" th:text="'Accounts with status: ' + ${status}">Accounts by status</h1>
+            <p class="results-description" th:if="${browseAccounts}">Explore your portfolio, narrow the list, and manage account details.</p>
+            <p class="results-description" th:if="${status != null and !browseAccounts}">Review accounts in this status and open a record to see more details.</p>
+            <p class="results-description" th:if="${status == null and !browseAccounts}">Your matching account information is ready to review.</p>
+            <div class="heading-count" th:if="${accountPage != null}">
+                <strong th:text="${accountPage.totalElements}">0</strong>
+                <span th:text="${accountPage.totalElements == 1} ? 'account found' : 'accounts found'">accounts found</span>
+            </div>
+        </div>
+        <img class="results-illustration" th:src="@{/images/account-directory-illustration.svg}"
+             alt="" aria-hidden="true" width="180" height="140">
+        <div class="results-heading-actions">
+            <a class="button hero-button" th:if="${browseAccounts}" th:href="@{/accounts/new}">
+                <span aria-hidden="true">＋</span> Create account
+            </a>
+            <a class="button hero-button hero-button-secondary" th:if="${status == null and !browseAccounts}" th:href="@{/accounts/lookup}">New search</a>
+            <a class="button hero-button hero-button-secondary" th:if="${status != null and !browseAccounts}" th:href="@{/accounts}">Back to overview</a>
+        </div>
+    </section>
+    <form class="panel filter-panel" th:if="${browseAccounts}" th:action="@{/accounts/search}" method="get">
+        <div class="filter-intro">
+            <span class="filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"></path><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="12" cy="18" r="1.5"></circle></svg>
+            </span>
+            <span>
+                <strong>Refine your results</strong>
+                <small>Choose one or both filters to find the accounts you need.</small>
+            </span>
+        </div>
+        <label class="filter-field" for="type">
+            Account type
+            <select id="type" name="type">
+                <option value="">All account types</option>
+                <option th:each="option : ${accountTypes}" th:value="${option}" th:text="${option}"
+                        th:selected="${option == type}"></option>
+            </select>
+        </label>
+        <label class="filter-field" for="status">
+            Status
+            <select id="status" name="status">
+                <option value="">All statuses</option>
+                <option th:each="option : ${accountStatuses}" th:value="${option}" th:text="${option}"
+                        th:selected="${option == status}"></option>
+            </select>
+        </label>
+        <div class="filter-actions">
+            <a class="button button-reset" th:href="@{/accounts/search}">Reset</a>
+            <button class="button button-primary" type="submit">Apply filters</button>
+        </div>
+    </form>
+    <section class="panel table-panel" th:if="${!#lists.isEmpty(accounts)}">
+        <div class="table-summary" th:if="${accountPage != null}">
+            <div>
+                <p class="eyebrow">ACCOUNT RECORDS</p>
+                <strong class="table-result-count"
+                        th:text="|${accounts.size()} shown on this page · ${accountPage.totalElements} total|">
+                    0 shown on this page · 0 total
+                </strong>
+            </div>
+            <span class="table-sort-note">
+                <span class="sort-indicator" aria-hidden="true">↓</span>
+                Newest first
+            </span>
+        </div>
+        <div class="table-scroll">
+            <table class="results-table" aria-label="Account search results">
+                <thead>
+                <tr>
+                    <th scope="col">Account</th>
+                    <th scope="col">Customer ID</th>
+                    <th scope="col">Account holder</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Status</th>
+                    <th class="actions-heading" scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="account : ${accounts}">
+                    <td class="account-cell">
+                        <a class="account-number-link" th:href="@{/accounts/view/{id}(id=${account.accountId()})}"
+                           th:text="${account.accountNumber()}"></a>
+                        <span class="account-reference" th:text="|Ref ${account.accountId()}|">Ref</span>
+                    </td>
+                    <td><span class="customer-id" th:text="${account.customerId()}"></span></td>
+                    <td>
+                        <div class="holder-cell">
+                            <span class="holder-avatar" aria-hidden="true"
+                                  th:text="${#strings.substring(account.accountHolderName(), 0, 1)}">A</span>
+                            <span class="holder-name" th:text="${account.accountHolderName()}"></span>
+                        </div>
+                    </td>
+                    <td><span class="type-pill" th:text="${account.accountType()}"></span></td>
+                    <td>
+                        <span class="status-pill" th:attr="data-status=${account.status()}">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span th:text="${account.status()}"></span>
+                        </span>
+                    </td>
+                    <td class="row-actions">
+                        <a class="icon-action" th:href="@{/accounts/view/{id}(id=${account.accountId()})}"
+                           aria-label="View account" title="View account" data-action="view">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </a>
+                        <a class="icon-action" th:href="@{/accounts/edit/{id}(id=${account.accountId()})}"
+                           aria-label="Edit account" title="Edit account" data-action="edit">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 20h9"></path>
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                            </svg>
+                        </a>
+                        <form th:action="@{/accounts/{id}/delete(id=${account.accountId()})}" method="post"
+                              onsubmit="return confirm('Soft-delete this account? It will be hidden from account lists.');">
+                            <button class="icon-action" type="submit" aria-label="Delete account" title="Delete account" data-action="delete">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M3 6h18"></path>
+                                    <path d="M8 6V4h8v2"></path>
+                                    <path d="m19 6-1 14H6L5 6"></path>
+                                    <path d="M10 11v5M14 11v5"></path>
+                                </svg>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <nav class="pagination" th:if="${accountPage != null and accountPage.totalPages > 1}"
+         aria-label="Account list pages">
+        <a class="button button-secondary" th:if="${accountPage.hasPrevious() and browseAccounts}"
+           th:href="@{/accounts/search(type=${type},status=${status},page=${accountPage.number - 1})}">Previous</a>
+        <a class="button button-secondary" th:if="${accountPage.hasPrevious() and !browseAccounts}"
+           th:href="@{/accounts/status/{status}(status=${status},page=${accountPage.number - 1})}">Previous</a>
+        <span class="pagination-label" th:text="'Page ' + (${accountPage.number} + 1) + ' of ' + ${accountPage.totalPages}"></span>
+        <a class="button button-secondary" th:if="${accountPage.hasNext() and browseAccounts}"
+           th:href="@{/accounts/search(type=${type},status=${status},page=${accountPage.number + 1})}">Next</a>
+        <a class="button button-secondary" th:if="${accountPage.hasNext() and !browseAccounts}"
+           th:href="@{/accounts/status/{status}(status=${status},page=${accountPage.number + 1})}">Next</a>
+    </nav>
+    <section class="panel empty-state" th:if="${#lists.isEmpty(accounts)}">
+        <span class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4 4M8 11h5"></path></svg>
+        </span>
+        <p class="eyebrow">NOTHING TO SHOW</p>
+        <h2 th:if="${browseAccounts}">No matching accounts</h2>
+        <h2 th:if="${!browseAccounts}">No accounts found</h2>
+        <p class="empty-state-description" th:if="${browseAccounts and (type != null or status != null)}">
+            Try changing your filters or reset them to see the full account directory.
+        </p>
+        <p class="empty-state-description" th:if="${browseAccounts and type == null and status == null}">
+            Your account directory is empty. Create an account to get started.
+        </p>
+        <p class="empty-state-description" th:if="${!browseAccounts}"
+           th:text="${error != null ? error : 'Try a different search, or create a new account.'}">No accounts found.</p>
+        <a class="button button-secondary" th:if="${browseAccounts and (type != null or status != null)}"
+           th:href="@{/accounts/search}">Reset filters</a>
+        <a class="button button-primary" th:if="${browseAccounts and type == null and status == null}"
+           th:href="@{/accounts/new}">Create your first account</a>
+        <a class="button button-primary" th:if="${!browseAccounts}" th:href="@{/accounts/lookup}">Search again</a>
+    </section>
+</main>
+</body>
+</html>

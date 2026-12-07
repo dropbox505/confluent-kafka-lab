@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Generate accounts · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell narrow-shell generation-page" tabindex="-1">
+
+    <section class="page-heading form-page-heading">
+        <div class="form-hero-icon generation-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <rect x="3" y="3" width="8" height="8" rx="1.5"></rect>
+                <rect x="13" y="3" width="8" height="8" rx="1.5"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="1.5"></rect>
+                <rect x="13" y="13" width="8" height="8" rx="1.5"></rect>
+            </svg>
+        </div>
+        <div class="form-hero-copy">
+            <p class="eyebrow">DEMO DATA</p>
+            <h1>Generate accounts</h1>
+            <p class="muted">Create realistic sample records for exploring the account directory.</p>
+        </div>
+        <img class="form-hero-illustration generation-illustration"
+             th:src="@{/images/account-generation-illustration.svg}"
+             alt="" aria-hidden="true" width="160" height="132">
+        <div class="form-hero-note">
+            <strong>1 – 1,000</strong>
+            <span>accounts per batch</span>
+        </div>
+    </section>
+
+    <form class="panel form-panel generation-form"
+          th:action="@{/accounts/generate}" th:object="${generationForm}" method="post">
+
+        <div class="form-intro">
+            <span class="form-intro-icon generation-intro-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="8" height="8" rx="1.5"></rect>
+                    <rect x="13" y="3" width="8" height="8" rx="1.5"></rect>
+                    <rect x="3" y="13" width="8" height="8" rx="1.5"></rect>
+                    <rect x="13" y="13" width="8" height="8" rx="1.5"></rect>
+                </svg>
+            </span>
+            <span>
+                <strong>Batch generation</strong>
+                <small>Accounts are generated with randomised realistic data and unique identifiers.</small>
+            </span>
+        </div>
+
+        <div class="form-grid">
+            <label class="form-field" for="count">
+                Number of accounts
+                <input id="count" type="number" th:field="*{count}" min="1" max="1000" step="1"
+                       inputmode="numeric" required autofocus>
+                <span class="field-hint">Enter a whole number between 1 and 1,000.</span>
+                <span class="field-error" th:errors="*{count}"></span>
+            </label>
+        </div>
+
+        <div class="generation-note">
+            <span class="generation-note-icon" aria-hidden="true">i</span>
+            <span>
+                <strong>Generate and save</strong> persists directly to the database.
+                <strong>Publish to Kafka</strong> sends each account as a Kafka message — the consumer will process,
+                deduplicate, and persist them with full notification and audit pipeline.
+            </span>
+        </div>
+
+        <div class="form-actions">
+            <a class="button button-secondary" th:href="@{/accounts}">Cancel</a>
+            <button class="button button-secondary" type="submit">Generate and save</button>
+            <button class="button button-primary" type="submit"
+                    th:formaction="@{/accounts/generate/publish}">Publish to Kafka</button>
+        </div>
+
+    </form>
+
+</main>
+</body>
+</html>

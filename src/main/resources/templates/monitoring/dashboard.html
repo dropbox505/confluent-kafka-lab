@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kafka metrics · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1"
+      th:attr="data-metrics-url=@{/monitoring/metrics}">
+    <section class="monitoring-hero">
+        <div>
+            <p class="eyebrow">PLATFORM MONITORING</p>
+            <h1>Kafka &amp; application health</h1>
+            <p>Operational metrics from this account service and its configured Kafka consumer group.</p>
+        </div>
+        <div class="monitoring-live" role="status" aria-live="polite">
+            <span class="monitoring-live-indicator" aria-hidden="true"></span>
+            <span data-metric="refreshState">Refreshing metrics…</span>
+        </div>
+    </section>
+
+    <section class="monitoring-grid" aria-label="Kafka and application metrics">
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-indigo" aria-hidden="true">▤</span>
+                <span class="monitor-card-label">Total messages today</span>
+            </div>
+            <div class="monitor-value-row">
+                <a class="monitor-value-link" th:href="@{/monitoring/events(today=true)}"
+                   aria-label="View today's committed account events">
+                    <strong class="monitor-value" data-metric="messagesToday"
+                            th:text="${#numbers.formatInteger(metrics.messagesToday(), 1, 'COMMA')}">0</strong>
+                </a>
+                <span class="monitor-unit">unique messages</span>
+            </div>
+            <p class="monitor-card-note">
+                Account events committed since midnight UTC.
+                <a class="monitor-details-link" th:href="@{/monitoring/events(today=true)}">View today’s events →</a>
+            </p>
+        </article>
+
+        <article class="monitor-card monitor-card-lag">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-blue" aria-hidden="true">↕</span>
+                <span class="monitor-card-label">Kafka consumer lag</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="consumerLag"
+                        th:text="${metrics.consumerLag() != null ? #numbers.formatInteger(metrics.consumerLag(), 1, 'COMMA') : 'N/A'}">N/A</strong>
+                <span class="monitor-unit">records</span>
+            </div>
+            <span class="monitor-state" data-metric="lagStatusLabel"
+                  th:attr="data-state=${metrics.lagStatus()}"
+                  th:text="${metrics.lagStatus() == 'OK' ? 'Connected' : (metrics.lagStatus() == 'WAITING' ? 'Waiting for offsets' : (metrics.lagStatus() == 'NO_COMMITTED_OFFSETS' ? 'No offsets yet' : (metrics.lagStatus() == 'INCOMPLETE_OFFSETS' ? 'Incomplete offsets' : 'Unavailable')))}">Waiting for offsets</span>
+            <p class="monitor-card-note" data-metric="lagMessage" th:text="${metrics.lagMessage()}"></p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-rose" aria-hidden="true">!</span>
+                <span class="monitor-card-label">Failed transactions</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="failedTransactions"
+                        th:text="${#numbers.formatInteger(metrics.failedTransactionsLastMinute(), 1, 'COMMA')}">0</strong>
+                <span class="monitor-unit">last 60 sec</span>
+            </div>
+            <p class="monitor-card-note">Account-consumer transactions rolled back during processing.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-amber" aria-hidden="true">!</span>
+                <span class="monitor-card-label">DLQ messages</span>
+            </div>
+            <div class="monitor-value-row">
+                <a class="monitor-value-link" th:href="@{/monitoring/dlq}"
+                   aria-label="View unresolved dead-letter records">
+                    <strong class="monitor-value" data-metric="dlqMessages"
+                            th:text="${#numbers.formatInteger(metrics.dlqMessages(), 1, 'COMMA')}">0</strong>
+                </a>
+                <span class="monitor-unit">unresolved</span>
+            </div>
+            <p class="monitor-card-note">
+                Dead-letter records not yet successfully republished.
+                <a class="monitor-details-link" th:href="@{/monitoring/dlq}">View unresolved records →</a>
+            </p>
+        </article>
+
+        <article class="monitor-card monitor-card-throughput">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-indigo" aria-hidden="true">⌁</span>
+                <span class="monitor-card-label">Messages / Second</span>
+                <span class="monitor-window">rolling 60 sec</span>
+            </div>
+            <div class="throughput-values">
+                <div>
+                    <span class="monitor-sub-label">Produced</span>
+                    <strong data-metric="producedPerSecond"
+                            th:text="${#numbers.formatDecimal(metrics.producedPerSecond(), 1, 2)}">0.00</strong>
+                    <span class="monitor-unit">events / sec</span>
+                </div>
+                <div>
+                    <span class="monitor-sub-label">Consumed</span>
+                    <strong data-metric="consumedPerSecond"
+                            th:text="${#numbers.formatDecimal(metrics.consumedPerSecond(), 1, 2)}">0.00</strong>
+                    <span class="monitor-unit">records / sec</span>
+                </div>
+            </div>
+            <p class="monitor-card-note">Account-topic records observed by this application instance.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-violet" aria-hidden="true">↻</span>
+                <span class="monitor-card-label">Transaction TPS</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="transactionTps"
+                        th:text="${#numbers.formatDecimal(metrics.transactionTps(), 1, 2)}">0.00</strong>
+                <span class="monitor-unit">commits / sec</span>
+            </div>
+            <p class="monitor-card-note">Successful account-consumer transactions, rolling 60 sec.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-green" aria-hidden="true">%</span>
+                <span class="monitor-card-label">Success rate</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="successRate"
+                        th:text="${metrics.successRatePercent() != null ? #numbers.formatDecimal(metrics.successRatePercent(), 1, 1) : 'N/A'}">N/A</strong>
+                <span class="monitor-unit">%</span>
+            </div>
+            <p class="monitor-card-note">Committed consumer transactions / consumed records, rolling 60 sec.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-blue" aria-hidden="true">#</span>
+                <span class="monitor-card-label">Total transactions processed</span>
+            </div>
+            <div class="monitor-value-row">
+                <a class="monitor-value-link" th:href="@{/monitoring/events}"
+                   aria-label="View all processed account transactions">
+                    <strong class="monitor-value" data-metric="totalTransactionsProcessed"
+                            th:text="${#numbers.formatInteger(metrics.totalTransactionsProcessed(), 1, 'COMMA')}">0</strong>
+                </a>
+                <span class="monitor-unit">unique events</span>
+            </div>
+            <p class="monitor-card-note">
+                Persisted, deduplicated account-consumer transactions.
+                <a class="monitor-details-link" th:href="@{/monitoring/events}">View all events →</a>
+            </p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-teal" aria-hidden="true">+</span>
+                <span class="monitor-card-label">All account events</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="accountEvents"
+                        th:text="${#numbers.formatInteger(metrics.accountEventsToday(), 1, 'COMMA')}">0</strong>
+                <span class="monitor-unit">today UTC</span>
+            </div>
+            <p class="monitor-card-note">All persisted account event types since midnight UTC.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-rose" aria-hidden="true">%</span>
+                <span class="monitor-card-label">Kafka error rate</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="kafkaErrorRate"
+                        th:text="${metrics.kafkaErrorRatePercent() != null ? #numbers.formatDecimal(metrics.kafkaErrorRatePercent(), 1, 1) : 'N/A'}">N/A</strong>
+                <span class="monitor-unit">%</span>
+            </div>
+            <p class="monitor-card-note">Failed account-topic publish/consume attempts, rolling 60 sec.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-green" aria-hidden="true">✓</span>
+                <span class="monitor-card-label">Pod health</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value monitor-health-value" data-metric="applicationReadiness"
+                        th:text="${metrics.applicationReady() ? 'Ready' : 'Not ready'}">Ready</strong>
+            </div>
+            <p class="monitor-card-note">Spring application readiness; Kubernetes pod status is not connected.</p>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-rose" aria-hidden="true">⌁</span>
+                <span class="monitor-card-label">CPU</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="processCpuPercent"
+                        th:text="${metrics.processCpuPercent() != null ? #numbers.formatDecimal(metrics.processCpuPercent(), 1, 1) : 'N/A'}">N/A</strong>
+                <span class="monitor-unit" data-unit="cpu">JVM process</span>
+            </div>
+            <div class="monitor-meter" role="meter" aria-label="JVM process CPU usage"
+                 aria-valuemin="0" aria-valuemax="100"
+                 th:attr="aria-valuenow=${metrics.processCpuPercent() != null ? metrics.processCpuPercent() : 0}">
+                <span data-meter="cpu" th:style="|width: ${metrics.processCpuPercent() != null ? metrics.processCpuPercent() : 0}%|"></span>
+            </div>
+        </article>
+
+        <article class="monitor-card">
+            <div class="monitor-card-heading">
+                <span class="monitor-icon monitor-icon-blue" aria-hidden="true">▤</span>
+                <span class="monitor-card-label">Memory</span>
+            </div>
+            <div class="monitor-value-row">
+                <strong class="monitor-value" data-metric="heapPercent"
+                        th:text="${#numbers.formatDecimal(metrics.heapPercent(), 1, 1)}">0.0</strong>
+                <span class="monitor-unit">JVM heap</span>
+            </div>
+            <p class="monitor-card-note">
+                <span data-metric="heapUsed">0 B</span> used of
+                <span data-metric="heapMax">0 B</span>
+            </p>
+            <div class="monitor-meter" role="meter" aria-label="JVM heap memory usage"
+                 aria-valuemin="0" aria-valuemax="100" th:attr="aria-valuenow=${metrics.heapPercent()}">
+                <span data-meter="heap" th:style="|width: ${metrics.heapPercent()}%|"></span>
+            </div>
+        </article>
+    </section>
+
+    <section class="monitoring-footnote" aria-label="Metric scope and update time">
+        <p><strong>Metric scope:</strong> Daily message and account-event counts include all unique, committed account event types in UTC. Throughput and TPS are measured by this application instance. Kafka error rate covers observed account-topic publish and consume attempts. CPU and memory refer to the JVM process and heap.</p>
+        <p><strong>Integrations:</strong> Kubernetes pod state is unavailable until a Kubernetes data source is connected.</p>
+        <p><strong>Last sample:</strong> <time data-metric="sampledAt" th:datetime="${metrics.sampledAt()}"
+              th:text="${#temporals.format(metrics.sampledAt(), 'yyyy-MM-dd HH:mm:ss z')}"></time>
+            <span class="monitoring-refresh-note">Refreshes every 10 seconds.</span>
+        </p>
+    </section>
+</main>
+<script th:src="@{/js/monitoring-dashboard.js}" defer></script>
+</body>
+</html>

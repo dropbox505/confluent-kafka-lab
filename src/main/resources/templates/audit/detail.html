@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Audit event · Account Center</title>
+    <link rel="stylesheet" th:href="@{/css/accounts.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navigation :: navigation}"></div>
+<main id="main-content" class="page-shell monitoring-shell" tabindex="-1">
+
+    <section class="page-heading monitoring-detail-heading monitoring-detail-heading-violet">
+        <div class="monitoring-detail-icon monitoring-detail-icon-violet" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </div>
+        <div class="monitoring-detail-copy">
+            <p class="eyebrow">AUDIT SERVICE</p>
+            <h1>
+                <span th:text="${audit.eventType}">EVENT_TYPE</span>
+                <span class="audit-category-pill heading-pill"
+                      th:attr="data-category=${audit.category.name()}"
+                      th:text="${audit.category.name()}">ACCOUNT</span>
+            </h1>
+            <p class="muted" th:text="|Audit ID: ${audit.auditId}|">Audit ID</p>
+        </div>
+        <div class="monitoring-detail-actions">
+            <a class="button button-secondary" th:href="@{/audit}">Back to audit log</a>
+        </div>
+    </section>
+
+    <section class="panel monitoring-record-panel" aria-label="Audit event metadata">
+        <dl class="monitoring-record-grid">
+
+            <div>
+                <dt>Category</dt>
+                <dd>
+                    <span class="audit-category-pill"
+                          th:attr="data-category=${audit.category.name()}"
+                          th:text="${audit.category.name()}">ACCOUNT</span>
+                </dd>
+            </div>
+
+            <div>
+                <dt>Event type</dt>
+                <dd>
+                    <span class="status-pill"
+                          th:attr="data-status=${audit.eventType}"
+                          th:text="${audit.eventType}">EVENT_TYPE</span>
+                </dd>
+            </div>
+
+            <div>
+                <dt>Actor</dt>
+                <dd th:text="${audit.actorId}">—</dd>
+            </div>
+
+            <div>
+                <dt>Audit ID</dt>
+                <dd class="monitoring-monospace" th:text="${audit.auditId}">—</dd>
+            </div>
+
+            <div>
+                <dt>Correlation ID</dt>
+                <dd class="monitoring-monospace"
+                    th:text="${audit.correlationId != null ? audit.correlationId : '—'}">—</dd>
+            </div>
+
+            <div>
+                <dt>Occurred at</dt>
+                <dd class="monitoring-monospace"
+                    th:text="${#temporals.format(audit.occurredAt, 'yyyy-MM-dd HH:mm:ss z')}">—</dd>
+            </div>
+
+            <div>
+                <dt>Persisted at</dt>
+                <dd class="monitoring-monospace"
+                    th:text="${#temporals.format(audit.persistedAt, 'yyyy-MM-dd HH:mm:ss z')}">—</dd>
+            </div>
+
+        </dl>
+    </section>
+
+    <section class="panel monitoring-json-panel monitoring-json-panel--violet" aria-label="Audit event summary">
+        <div class="monitoring-json-heading">
+            <div>
+                <p class="eyebrow">EVENT SUMMARY</p>
+                <h2>Summary</h2>
+            </div>
+        </div>
+        <p class="audit-summary-text" th:text="${audit.summary}">—</p>
+    </section>
+
+</main>
+</body>
+</html>
