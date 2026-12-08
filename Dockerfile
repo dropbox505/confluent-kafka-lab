@@ -30,6 +30,9 @@ RUN mvn package -DskipTests=${SKIP_TESTS} -q \
 # =============================================================================
 FROM eclipse-temurin:21-jre-alpine AS runtime
 
+# ── Security: upgrade Alpine packages to pick up latest CVE fixes ─────────────
+RUN apk upgrade --no-cache
+
 # ── Security: run as non-root ─────────────────────────────────────────────────
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
