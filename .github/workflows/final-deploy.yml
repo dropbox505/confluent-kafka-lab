@@ -97,15 +97,13 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar \
-            -Dsonar.host.url=https://sonarcloud.io \
-            -Dsonar.organization=dropbox505 \
-            -Dsonar.projectKey=confluent-kafka-lab
+           mvn clean verify sonar:sonar \
+             -Dsonar.token=$SONAR_TOKEN
 
       - name: Install Trivy
         run: |
-          wget https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
-          tar -xzf trivy_0.76.1_Linux-64bit.tar.gz
+          wget https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          tar -xzf trivy_0.77.0_Linux-64bit.tar.gz
           sudo install trivy /usr/local/bin/trivy
           trivy --version
 
