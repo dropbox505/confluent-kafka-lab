@@ -15,13 +15,10 @@ on:
 
   workflow_dispatch:
 
-# Cancel superseded in-progress runs on the same branch.
-# Never cancel on main to avoid interrupting a live deploy.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Global minimum — each job elevates only what it needs.
 permissions:
   contents: read
 
@@ -34,21 +31,17 @@ jobs:
 
   # ============================================================
   # STAGE 1 — CI: Build · Test · Quality Gate · Source Scan
-  #
-  # Everything runs once here — no later job ever rebuilds the
-  # Maven project. SonarCloud reads the JaCoCo report produced
-  # in the same mvn clean verify invocation.
   # ============================================================
   ci:
-    name: CI — Build, Test & Analyse
+    name: Build, Test Analyse
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
     permissions:
       contents: read
-      pull-requests: write    # SonarCloud PR decoration
-      checks: write           # SonarCloud check runs
-      security-events: write  # Trivy SARIF upload
+      pull-requests: write
+      checks: write
+      security-events: write
 
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
@@ -58,7 +51,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # full history required for SonarCloud blame & new-code detection
+          fetch-depth: 0
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -70,8 +63,6 @@ jobs:
       - name: Generate Image Tag
         id: tag
         run: |
-          # Derive a human-readable version from the branch name when possible.
-          # release-1.2.3 → 1.2.3 | hotfix-1.2.4 → hotfix-1.2.4 | else → <run>-<sha7>
           REF="${{ github.ref_name }}"
           if [[ "$REF" =~ ^release-(.+)$ ]]; then
             TAG="${BASH_REMATCH[1]}"
@@ -85,6 +76,30 @@ jobs:
 
       - name: Build & Test
         run: mvn -B clean verify
+
+      # ── OWASP Dependency Check ──────────────────────────────
+      # Scans all Maven dependencies against the NVD CVE database.
+      # Fails if any dependency carries a CVSS score ≥ 7 (HIGH+).
+      # Add false positives to .owasp-suppressions.xml to suppress.
+      - name: Cache OWASP NVD Data
+        uses: actions/cache@v4
+        with:
+          path: ~/.dependency-check
+          key: owasp-nvd-${{ github.run_id }}
+          restore-keys: owasp-nvd-
+
+      - name: OWASP Dependency Check
+        run: |
+          mvn -B org.owasp:dependency-check-maven:check \
+            -DfailBuildOnCVSS=7 \
+            -Dformat=SARIF,HTML
+
+      - name: Upload OWASP Results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: target/dependency-check-report.sarif
+          category: owasp-dependency-check
 
       - name: SonarCloud Analysis
         env:
@@ -110,7 +125,7 @@ jobs:
             --exit-code 1
 
       - name: Upload Source Scan to GitHub Security
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: trivy-source.sarif
@@ -125,16 +140,26 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # ── Software Bill of Materials (source) ─────────────────
+      # Generates a CycloneDX SBOM listing every Maven dependency.
+      # Uploaded as a workflow artifact for audit / compliance use.
+      - name: Generate Maven SBOM
+        run: mvn -B org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+
+      - name: Upload Maven SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-maven
+          path: target/bom.json
+          if-no-files-found: warn
+          retention-days: 30
+
   # ============================================================
   # STAGE 2 — Docker: Build once · Scan · Push
   #
-  # The image is built exactly ONCE with a GHA layer cache.
-  # Trivy scans it locally before anything is pushed.
-  # Only after the scan passes is the image pushed to Docker Hub
-  # with a plain `docker push` — no second build ever happens.
-  #
-  # 'latest' is applied only on release-* and hotfix-* branches.
-  # Push is skipped on pull requests.
+  # Builds the image once, scans it locally with Trivy, then
+  # pushes both the versioned tag and 'latest' to Docker Hub.
+  # Skipped on pull requests.
   # ============================================================
   docker-build-scan-publish:
     name: Build Scan Publish
@@ -143,9 +168,12 @@ jobs:
 
     needs: ci
 
+    if: github.event_name != 'pull_request'
+
     permissions:
       contents: read
-      security-events: write  # Trivy image SARIF upload
+      security-events: write
+      id-token: write  # Cosign keyless signing via GitHub OIDC
 
     env:
       IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
@@ -164,8 +192,6 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Build once into the local Docker daemon. The GHA layer cache
-      # means only changed layers are recomputed across runs.
       - name: Build Image
         uses: docker/build-push-action@v6
         with:
@@ -181,7 +207,6 @@ jobs:
         with:
           version: ${{ env.TRIVY_VERSION }}
 
-      # Scan the locally built image before it is ever pushed.
       - name: Scan Docker Image
         run: |
           trivy image \
@@ -193,19 +218,39 @@ jobs:
             --exit-code 1
 
       - name: Upload Image Scan to GitHub Security
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image
 
-      # Push the already-built image — docker push uploads layers that
-      # are already in the daemon; the Dockerfile is never re-executed.
       - name: Push Image
-        if: github.event_name != 'pull_request'
         run: |
           docker push "$IMAGE_NAME:$IMAGE_TAG"
-          if [[ "${{ github.ref }}" =~ ^refs/heads/(release|hotfix)- ]]; then
-            docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
-            docker push "$IMAGE_NAME:latest"
-          fi
+          docker tag  "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
+
+      # ── Image Signing (Cosign keyless) ───────────────────────
+      # Signs both pushed tags using sigstore keyless signing.
+      # No key management required — identity is bound to this
+      # GitHub Actions OIDC token (repo + workflow + run URL).
+      # Consumers verify with: cosign verify --certificate-identity-regexp ...
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign Docker Image
+        run: |
+          cosign sign --yes "$IMAGE_NAME:$IMAGE_TAG"
+          cosign sign --yes "$IMAGE_NAME:latest"
+
+      # ── Container SBOM (Syft) ───────────────────────────────
+      # Generates a CycloneDX SBOM from the pushed container image,
+      # covering OS packages and application JARs inside the image.
+      - name: Generate Container SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          artifact-name: sbom-container.cyclonedx.json
+          format: cyclonedx-json
+          upload-artifact: true
+          upload-artifact-retention: 30
