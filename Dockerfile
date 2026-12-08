@@ -2,7 +2,7 @@
 # Stage 1 — Dependency cache
 #   Copy only pom.xml first so this layer is cached across source-only changes.
 # =============================================================================
-FROM maven:3.9.9-eclipse-temurin-21-alpine AS deps
+FROM maven:3.10.0-eclipse-temurin-27-alpine AS deps
 
 WORKDIR /build
 
