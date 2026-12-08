@@ -1,12 +1,11 @@
-name: Weather Backend CI/CD Flow
+name: Backend CI/CD Flow
 
 on:
   push:
     branches:
-      - main
-      - 'feature/**'
-      - 'release/**'
-      - 'hotfix/**'
+      - 'feature-*'
+      - 'release-*'
+      - 'hotfix-*'
   pull_request:
     branches:
       - main
