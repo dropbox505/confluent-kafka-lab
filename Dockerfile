@@ -15,9 +15,13 @@ RUN mvn dependency:go-offline -q
 # =============================================================================
 FROM deps AS build
 
+# SKIP_TESTS=true when tests have already run in a CI pipeline stage.
+# Default false preserves the original behaviour for local `docker build`.
+ARG SKIP_TESTS=false
+
 COPY src ./src
 
-RUN mvn package -DskipTests=false -q \
+RUN mvn package -DskipTests=${SKIP_TESTS} -q \
     && mv target/account-lab-*.jar target/app.jar
 
 
