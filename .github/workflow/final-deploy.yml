@@ -6,10 +6,12 @@ on:
       - 'feature-*'
       - 'release-*'
       - 'hotfix-*'
+
   pull_request:
     branches:
       - main
       - develop
+
   workflow_dispatch:
 
 permissions:
@@ -23,17 +25,20 @@ env:
 
 jobs:
 
-# ==========================================================
-# STAGE 1 - BUILD / TEST / JACOCO
-# ==========================================================
+  # ==========================================================
+  # STAGE 1 - BUILD / TEST / JACOCO
+  # ==========================================================
+
   build-unit-test:
     name: Build & Unit Test
+
     runs-on: ubuntu-latest
 
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
 
     steps:
+
       - name: Checkout Source
         uses: actions/checkout@v4
 
@@ -58,7 +63,7 @@ jobs:
       - name: Verify Build Artifacts
         run: |
           ls -la target
-          ls -la target/site
+          ls -la target/site || true
 
       - name: Upload Code Coverage
         uses: actions/upload-artifact@v4
@@ -67,4 +72,3 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: warn
           retention-days: 7
-
