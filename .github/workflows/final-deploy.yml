@@ -33,7 +33,7 @@ jobs:
   # STAGE 1 — CI: Build · Test · Quality Gate · Source Scan
   # ============================================================
   ci:
-    name: CI — Build, Test & Analyse
+    name: Build Test Analyse
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -124,7 +124,7 @@ jobs:
   # Skipped on pull requests.
   # ============================================================
   docker-build-scan-publish:
-    name: Docker Build, Scan & Publish
+    name: Build Scan Publish
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
