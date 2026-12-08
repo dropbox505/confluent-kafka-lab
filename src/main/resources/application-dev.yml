@@ -28,13 +28,13 @@ deadletterqueue:
     headers:
       enable: true
   server:
-    port: ${MANAGEMENT_SERVER_PORT:8080}
+    port: ${SERVER_PORT:8080}
 spring:
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/accounts?sslmode=require}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     hikari:
       connection-timeout: 30000
       idle-timeout: 300000
@@ -49,16 +49,16 @@ spring:
     baseline-version: 1
   jpa:
     hibernate:
-      ddl-auto: ${HIBERNATE_DDL_AUTO:validate}
+      ddl-auto: ${DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-921jm.us-east-2.aws.confluent.cloud:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     properties:
       sasl:
         jaas:
-          config: org.apache.kafka.common.security.plain.PlainLoginModule required username='${KAFKA_USERNAME:QXPCG2ID6FP7VCJL}' password='${KAFKA_PASSWORD:cfltS2CI9jaR6QnsPvSIwySByTd6pUxVeYFLuvtgqyvromcOgTMeV/MeWqb7Nh/g}';
+          config: org.apache.kafka.common.security.plain.PlainLoginModule required username='${KAFKA_USERNAME}' password='${KAFKA_PASSWORD}';
         mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
       security:
         protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
