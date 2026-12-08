@@ -1,8 +1,9 @@
-name: Backend CI/CD Flow
+name: Backend CI/CD Pipeline
 
 on:
   push:
     branches:
+      - develop
       - 'feature-*'
       - 'release-*'
       - 'hotfix-*'
@@ -14,33 +15,43 @@ on:
 
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
 env:
-  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
   IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/account-backend
   JAVA_VERSION: "21"
+  TRIVY_VERSION: "0.77.0"
 
 jobs:
 
-  # ==========================================================
-  # STAGE 1 - BUILD / TEST / JACOCO
-  # ==========================================================
-
-  build-unit-test:
-    name: Build & Unit Test
-
+  # ============================================================
+  # STAGE 1 — CI: Build · Test · Quality Gate · Source Scan
+  # ============================================================
+  ci:
+    name: Build Test Analyse
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+      security-events: write
 
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
 
     steps:
 
-      - name: Checkout Source
+      - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -52,70 +63,32 @@ jobs:
       - name: Generate Image Tag
         id: tag
         run: |
-          TAG="${{ github.run_number }}-${GITHUB_SHA::7}"
-
+          REF="${{ github.ref_name }}"
+          if [[ "$REF" =~ ^release-(.+)$ ]]; then
+            TAG="${BASH_REMATCH[1]}"
+          elif [[ "$REF" =~ ^hotfix-(.+)$ ]]; then
+            TAG="hotfix-${BASH_REMATCH[1]}"
+          else
+            TAG="${{ github.run_number }}-${GITHUB_SHA::7}"
+          fi
           echo "IMAGE_TAG=$TAG" >> $GITHUB_ENV
           echo "image_tag=$TAG" >> $GITHUB_OUTPUT
 
-      - name: Build Application
-        run: |
-          mvn -B clean verify
-
-      - name: Verify Build Artifacts
-        run: |
-          ls -la target
-          ls -la target/site || true
-
-      - name: Upload Code Coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: code-coverage
-          path: target/site/jacoco/
-          if-no-files-found: warn
-          retention-days: 7
-
-# ==========================================================
-# STAGE 2 - SONARCLOUD & TRIVY SOURCE SCAN
-# ==========================================================
-  sonarcloud-trivy-scan:
-    name: SonarCloud & Trivy Scan
-    runs-on: ubuntu-latest
-
-    needs:
-      - build-unit-test
-
-    steps:
-      - name: Checkout Source
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-
-      - name: Build Application
-        run: mvn clean verify
-
-      - name: Verify JaCoCo Report
-        run: |
-          find target -name "jacoco.xml"
-          ls -R target/site/jacoco
+      - name: Build & Test
+        run: mvn -B clean verify
 
       - name: SonarCloud Analysis
         env:
-         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-            -Dsonar.token=${SONAR_TOKEN}
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.token=${SONAR_TOKEN} \
+            -Dsonar.qualitygate.wait=true
 
       - name: Install Trivy
-        run: |
-          wget https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
-          tar -xzf trivy_0.77.0_Linux-64bit.tar.gz
-          sudo install trivy /usr/local/bin/trivy
-          trivy --version
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
 
       - name: Scan Source Code
         run: |
@@ -123,5 +96,97 @@ jobs:
             --scanners vuln,misconfig,secret \
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
+            --format sarif \
+            --output trivy-source.sarif \
             --exit-code 1
 
+      - name: Upload Source Scan to GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-source.sarif
+          category: trivy-source
+
+      - name: Upload JaCoCo Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ============================================================
+  # STAGE 2 — Docker: Build once · Scan · Push
+  #
+  # Builds the image once, scans it locally with Trivy, then
+  # pushes both the versioned tag and 'latest' to Docker Hub.
+  # Skipped on pull requests.
+  # ============================================================
+  docker-build-scan-publish:
+    name: Build Scan Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    needs: ci
+
+    if: github.event_name != 'pull_request'
+
+    permissions:
+      contents: read
+      security-events: write
+
+    env:
+      IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Install Trivy
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      - name: Scan Docker Image
+        run: |
+          trivy image \
+            "$IMAGE_NAME:$IMAGE_TAG" \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --format sarif \
+            --output trivy-image.sarif \
+            --exit-code 1
+
+      - name: Upload Image Scan to GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      - name: Push Image
+        run: |
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
+          docker tag  "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
