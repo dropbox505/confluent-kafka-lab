@@ -31,8 +31,8 @@
 		<java.version>21</java.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
 		<jacoco.version>0.8.12</jacoco.version>
-		<sonar.projectKey>confluent-kafka-lab</sonar.projectKey>
-		<sonar.organization>09g81a0505</sonar.organization>
+		<sonar.projectKey>dropbox505_confluent-kafka-lab</sonar.projectKey>
+		<sonar.organization>dropbox505</sonar.organization>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 		<sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
