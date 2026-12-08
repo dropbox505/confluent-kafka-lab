@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -79,17 +81,13 @@ class KafkaRetryPipelineIntegrationTest {
 
 		retryKafkaTemplate.send(invalidJson).get(10, TimeUnit.SECONDS);
 
-		await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
-			String status = jdbcTemplate.queryForObject(
-					"SELECT retry_status FROM kafka_dlq WHERE event_id = ? ORDER BY dlq_id DESC LIMIT 1",
-					String.class,
+		await().ignoreExceptions().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+			List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+					"SELECT retry_status, retry_count FROM kafka_dlq WHERE event_id = ? ORDER BY dlq_id DESC LIMIT 1",
 					eventId);
-			Integer retryCount = jdbcTemplate.queryForObject(
-					"SELECT retry_count FROM kafka_dlq WHERE event_id = ? ORDER BY dlq_id DESC LIMIT 1",
-					Integer.class,
-					eventId);
-			assertThat(status).isEqualTo("EXHAUSTED");
-			assertThat(retryCount).isEqualTo(2);
+			assertThat(rows).hasSize(1);
+			assertThat(rows.get(0).get("retry_status")).isEqualTo("EXHAUSTED");
+			assertThat(rows.get(0).get("retry_count")).isEqualTo(2);
 		});
 
 		Integer persistedAttempts = jdbcTemplate.queryForObject(
