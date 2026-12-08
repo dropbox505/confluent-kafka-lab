@@ -13,10 +13,13 @@ import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
@@ -46,6 +49,18 @@ public class KafkaConsumerConfig {
 	public KafkaTemplate<String, Object> accountDltKafkaTemplate(
 			@Qualifier("accountDltProducerFactory") ProducerFactory<String, Object> producerFactory) {
 		return new KafkaTemplate<>(producerFactory);
+	}
+
+	@Bean
+	public ConcurrentKafkaListenerContainerFactory<?, ?> accountsKafkaListenerContainerFactory(
+			ConsumerFactory<Object, Object> kafkaConsumerFactory,
+			@Qualifier("accountConsumerErrorHandler") CommonErrorHandler errorHandler) {
+		ConcurrentKafkaListenerContainerFactory<Object, Object> factory =
+				new ConcurrentKafkaListenerContainerFactory<>();
+		factory.setConsumerFactory(kafkaConsumerFactory);
+		factory.setCommonErrorHandler(errorHandler);
+		factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
+		return factory;
 	}
 
 	@Bean

@@ -66,7 +66,8 @@ public class AccountConsumerService {
 
 	@KafkaListener(
 			topics = "${spring.kafka.topics.accounts}",
-			groupId = "${spring.kafka.consumer.group-id}")
+			groupId = "${spring.kafka.consumer.group-id}",
+			containerFactory = "accountsKafkaListenerContainerFactory")
 	@Transactional
 	public void consumeAccount(ConsumerRecord<String, AccountDto> record) {
 		monitoringMetricsService.recordConsumedEvent();
