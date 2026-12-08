@@ -28,7 +28,7 @@ RUN mvn package -DskipTests=${SKIP_TESTS} -q \
 # =============================================================================
 # Stage 3 — Runtime (minimal JRE image)
 # =============================================================================
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 
 # ── Security: run as non-root ─────────────────────────────────────────────────
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
