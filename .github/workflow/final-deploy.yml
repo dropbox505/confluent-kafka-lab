@@ -1,0 +1,71 @@
+name: Weather Backend CI/CD Flow
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/weather-backend
+  JAVA_VERSION: "21"
+
+jobs:
+
+# ==========================================================
+# STAGE 1 - BUILD / TEST / JACOCO
+# ==========================================================
+  build-unit-test:
+    name: Build & Unit Test
+    runs-on: ubuntu-latest
+
+    outputs:
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Generate Image Tag
+        id: tag
+        run: |
+          TAG="${{ github.run_number }}-${GITHUB_SHA::7}"
+
+          echo "IMAGE_TAG=$TAG" >> $GITHUB_ENV
+          echo "image_tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Build Application
+        run: |
+          mvn -B clean verify
+
+      - name: Verify Build Artifacts
+        run: |
+          ls -la target
+          ls -la target/site
+
+      - name: Upload Code Coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-coverage
+          path: target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 7
+
