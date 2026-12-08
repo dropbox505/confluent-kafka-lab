@@ -35,8 +35,9 @@ jobs:
   # ============================================================
   # STAGE 1 — CI: Build · Test · Quality Gate · Source Scan
   #
-  # Build and test run once here; SonarCloud and Trivy source
-  # scan follow in the same job so we never rebuild twice.
+  # Everything runs once here — no later job ever rebuilds the
+  # Maven project. SonarCloud reads the JaCoCo report produced
+  # in the same mvn clean verify invocation.
   # ============================================================
   ci:
     name: CI — Build, Test & Analyse
@@ -109,7 +110,7 @@ jobs:
             --exit-code 1
 
       - name: Upload Source Scan to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: trivy-source.sarif
@@ -125,13 +126,18 @@ jobs:
           retention-days: 7
 
   # ============================================================
-  # STAGE 2 — Docker Build & Image Security Scan
+  # STAGE 2 — Docker: Build once · Scan · Push
   #
-  # Builds the image with a GHA layer cache for speed, then
-  # scans it with Trivy before anything is published.
+  # The image is built exactly ONCE with a GHA layer cache.
+  # Trivy scans it locally before anything is pushed.
+  # Only after the scan passes is the image pushed to Docker Hub
+  # with a plain `docker push` — no second build ever happens.
+  #
+  # 'latest' is applied only on release-* and hotfix-* branches.
+  # Push is skipped on pull requests.
   # ============================================================
-  docker-build-scan:
-    name: Docker Build & Image Scan
+  docker-build-scan-publish:
+    name: Build Scan Publish
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -158,6 +164,8 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Build once into the local Docker daemon. The GHA layer cache
+      # means only changed layers are recomputed across runs.
       - name: Build Image
         uses: docker/build-push-action@v6
         with:
@@ -173,6 +181,7 @@ jobs:
         with:
           version: ${{ env.TRIVY_VERSION }}
 
+      # Scan the locally built image before it is ever pushed.
       - name: Scan Docker Image
         run: |
           trivy image \
@@ -184,70 +193,19 @@ jobs:
             --exit-code 1
 
       - name: Upload Image Scan to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image
 
-  # ============================================================
-  # STAGE 3 — Publish: Multi-platform push to Docker Hub
-  #
-  # Rebuilds from the GHA layer cache (fast), then pushes
-  # amd64 + arm64 manifests. Skipped on pull requests.
-  # 'latest' is tagged only on release-* and hotfix-* branches.
-  # ============================================================
-  publish:
-    name: Publish to Docker Hub
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    needs:
-      - ci
-      - docker-build-scan
-
-    if: github.event_name != 'pull_request'
-
-    env:
-      IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
-
-    steps:
-
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Compute Tags
-        id: tags
+      # Push the already-built image — docker push uploads layers that
+      # are already in the daemon; the Dockerfile is never re-executed.
+      - name: Push Image
+        if: github.event_name != 'pull_request'
         run: |
-          TAGS="${IMAGE_NAME}:${IMAGE_TAG}"
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
           if [[ "${{ github.ref }}" =~ ^refs/heads/(release|hotfix)- ]]; then
-            TAGS="${TAGS}
-          ${IMAGE_NAME}:latest"
+            docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+            docker push "$IMAGE_NAME:latest"
           fi
-          {
-            echo "tags<<EOF"
-            echo "$TAGS"
-            echo "EOF"
-          } >> $GITHUB_OUTPUT
-
-      - name: Build and Push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.tags.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
