@@ -4,9 +4,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.Serializer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
@@ -15,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
@@ -23,6 +26,8 @@ import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
+import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
+import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
@@ -52,12 +57,24 @@ public class KafkaConsumerConfig {
 	}
 
 	@Bean
-	public ConcurrentKafkaListenerContainerFactory<?, ?> accountsKafkaListenerContainerFactory(
-			ConsumerFactory<Object, Object> kafkaConsumerFactory,
+	public ConsumerFactory<String, AccountDto> accountsConsumerFactory(KafkaProperties kafkaProperties) {
+		Map<String, Object> props = new HashMap<>(KafkaConfigBuilder.of(kafkaProperties).consumer().build());
+		props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+		props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class.getName());
+		props.put(ErrorHandlingDeserializer.VALUE_DESERIALIZER_CLASS, JacksonJsonDeserializer.class.getName());
+		props.put(JacksonJsonDeserializer.VALUE_DEFAULT_TYPE, AccountDto.class.getName());
+		props.put(JacksonJsonDeserializer.TRUSTED_PACKAGES, "com.cflt.account.lab.dto");
+		props.put(JacksonJsonDeserializer.USE_TYPE_INFO_HEADERS, false);
+		return new DefaultKafkaConsumerFactory<>(props);
+	}
+
+	@Bean
+	public ConcurrentKafkaListenerContainerFactory<String, AccountDto> accountsKafkaListenerContainerFactory(
+			@Qualifier("accountsConsumerFactory") ConsumerFactory<String, AccountDto> accountsConsumerFactory,
 			@Qualifier("accountConsumerErrorHandler") CommonErrorHandler errorHandler) {
-		ConcurrentKafkaListenerContainerFactory<Object, Object> factory =
+		ConcurrentKafkaListenerContainerFactory<String, AccountDto> factory =
 				new ConcurrentKafkaListenerContainerFactory<>();
-		factory.setConsumerFactory(kafkaConsumerFactory);
+		factory.setConsumerFactory(accountsConsumerFactory);
 		factory.setCommonErrorHandler(errorHandler);
 		factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
 		return factory;
